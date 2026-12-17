@@ -27,7 +27,7 @@ data class UserEntity(
     val campaignId: String = "default-campaign",
     val fullName: String,
     val role: String, // OWNER, SUPERVISOR, MEMBER
-    val accessCode: String = "", // رمز دخول شخصي أو باركود للمشرف
+    val accessCode: String = "",
     val phone: String? = null,
     val email: String? = null,
     val canScanQr: Boolean = true,
@@ -51,6 +51,7 @@ data class PersonEntity(
     val familyName: String = "",
     val nationalId: String? = null,
     val phone: String? = null,
+    val email: String? = null,
     val faceSignature: String? = null,
     val isPlaceholder: Boolean = false,
     val xpPoints: Int = 0,
@@ -74,12 +75,12 @@ data class AttendanceEntity(
     val campaignId: String = "default-campaign",
     val personId: String,
     val personNameSnapshot: String,
-    val attendanceDate: String, // yyyy-MM-dd
+    val attendanceDate: String,
     val checkInTimeMillis: Long,
     val checkOutTimeMillis: Long? = null,
-    val status: String, // ON_TIME, LATE
+    val status: String,
     val lateMinutes: Int = 0,
-    val method: String, // QR, FACE, MANUAL
+    val method: String,
     val recordedByUserId: String,
     val recordedByName: String,
     val synced: Boolean = false

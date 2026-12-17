@@ -22,11 +22,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -50,6 +57,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.hader.attendance.ui.theme.EmeraldDark
+import com.hader.attendance.ui.theme.EmeraldLight
 import com.hader.attendance.ui.theme.EmeraldPrimary
 import com.hader.attendance.util.FaceRecognitionHelper
 import java.util.concurrent.Executors
@@ -60,7 +68,10 @@ fun QrAndFaceScannerScreen(
     scanFeedback: ScanResultUi?,
     onQrDetected: (String) -> Unit,
     onFaceSignatureDetected: (String) -> Unit,
-    onDismissFeedback: () -> Unit
+    onDismissFeedback: () -> Unit,
+    enrollOnlyMode: Boolean = false,
+    enrollTargetName: String? = null,
+    onCancelEnroll: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -70,8 +81,20 @@ fun QrAndFaceScannerScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var scanMode by remember { mutableStateOf("QR") } // QR or FACE
+    var scanMode by remember(enrollOnlyMode) { mutableStateOf(if (enrollOnlyMode) "FACE" else "QR") }
+    var useFrontCamera by remember(enrollOnlyMode) { mutableStateOf(enrollOnlyMode) }
     var lastScanTime by remember { mutableStateOf(0L) }
+    var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
+
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    val barcodeScanner = remember { BarcodeScanning.getClient() }
+    val faceDetector = remember {
+        val opts = FaceDetectorOptions.Builder()
+            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+            .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+            .build()
+        FaceDetection.getClient(opts)
+    }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -83,34 +106,150 @@ fun QrAndFaceScannerScreen(
         }
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            executor.shutdown()
+            barcodeScanner.close()
+            faceDetector.close()
+        }
+    }
+
+    // إعادة ربط الكاميرا فورياً عند تغيير الوضع (QR / وجه) أو قلب الكاميرا (أمامية / خلفية)
+    LaunchedEffect(previewViewRef, hasCameraPermission, scanMode, useFrontCamera) {
+        val previewView = previewViewRef ?: return@LaunchedEffect
+        if (!hasCameraPermission) return@LaunchedEffect
+
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        cameraProviderFuture.addListener({
+            val provider = cameraProviderFuture.get()
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
+            }
+            val analysis = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+
+            analysis.setAnalyzer(executor) { imageProxy ->
+                val now = System.currentTimeMillis()
+                val mediaImage = imageProxy.image
+                if (mediaImage != null && now - lastScanTime > 1500L) {
+                    val inputImage = InputImage.fromMediaImage(
+                        mediaImage,
+                        imageProxy.imageInfo.rotationDegrees
+                    )
+                    if (scanMode == "QR") {
+                        barcodeScanner.process(inputImage)
+                            .addOnSuccessListener { barcodes ->
+                                val raw = barcodes.firstOrNull()?.rawValue
+                                if (!raw.isNullOrBlank()) {
+                                    lastScanTime = System.currentTimeMillis()
+                                    onQrDetected(raw)
+                                }
+                            }
+                            .addOnCompleteListener { imageProxy.close() }
+                    } else {
+                        faceDetector.process(inputImage)
+                            .addOnSuccessListener { faces ->
+                                val face = faces.firstOrNull()
+                                if (face != null) {
+                                    val sig = FaceRecognitionHelper.buildGeometricSignature(face)
+                                    if (sig != null) {
+                                        lastScanTime = System.currentTimeMillis()
+                                        onFaceSignatureDetected(sig)
+                                    }
+                                }
+                            }
+                            .addOnCompleteListener { imageProxy.close() }
+                    }
+                } else {
+                    imageProxy.close()
+                }
+            }
+
+            val selector = if (useFrontCamera) {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            }
+            try {
+                provider.unbindAll()
+                provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+            } catch (_: Exception) {
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = if (scanMode == "QR") "امسح رمز QR لتسجيل الحضور" else "التعرّف على الوجه (اختياري)",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = EmeraldDark
-        )
-        Spacer(Modifier.height(8.dp))
-
-        if (faceRecognitionEnabled) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilterChip(
-                    selected = scanMode == "QR",
-                    onClick = { scanMode = "QR" },
-                    label = { Text("مسح QR") }
-                )
-                FilterChip(
-                    selected = scanMode == "FACE",
-                    onClick = { scanMode = "FACE" },
-                    label = { Text("الوجه (أوفلاين)") }
-                )
+        if (enrollOnlyMode) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "التقاط بصمة وجه: ${enrollTargetName ?: ""}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldDark
+                    )
+                    Text(
+                        "وجّه الوجه داخل الإطار وفي إضاءة جيدة ليُحفظ تلقائياً",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF475569)
+                    )
+                }
+                if (onCancelEnroll != null) {
+                    Button(
+                        onClick = onCancelEnroll,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF64748B))
+                    ) { Text("إلغاء") }
+                }
             }
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Text(
+                text = if (scanMode == "QR") "امسح رمز QR لتسجيل الحضور" else "التعرّف على الوجه (أوفلاين)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = EmeraldDark
+            )
             Spacer(Modifier.height(8.dp))
+
+            if (faceRecognitionEnabled) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterChip(
+                        selected = scanMode == "QR",
+                        onClick = {
+                            scanMode = "QR"
+                            useFrontCamera = false
+                        },
+                        label = { Text("مسح QR") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = EmeraldLight,
+                            selectedLabelColor = EmeraldDark
+                        )
+                    )
+                    FilterChip(
+                        selected = scanMode == "FACE",
+                        onClick = {
+                            scanMode = "FACE"
+                            useFrontCamera = true
+                        },
+                        label = { Text("الوجه (أوفلاين)") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = EmeraldLight,
+                            selectedLabelColor = EmeraldDark
+                        )
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
         }
 
         if (!hasCameraPermission) {
@@ -134,100 +273,57 @@ fun QrAndFaceScannerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .border(3.dp, EmeraldPrimary, RoundedCornerShape(20.dp))
-                    .background(Color.Black, RoundedCornerShape(20.dp)),
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(3.dp, EmeraldPrimary, RoundedCornerShape(22.dp))
+                    .background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
-                val executor = remember { Executors.newSingleThreadExecutor() }
-                val barcodeScanner = remember { BarcodeScanning.getClient() }
-                val faceDetector = remember {
-                    val opts = FaceDetectorOptions.Builder()
-                        .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-                        .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
-                        .build()
-                    FaceDetection.getClient(opts)
-                }
-
-                DisposableEffect(Unit) {
-                    onDispose {
-                        executor.shutdown()
-                        barcodeScanner.close()
-                        faceDetector.close()
-                    }
-                }
-
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        val previewView = PreviewView(ctx)
-                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                        cameraProviderFuture.addListener({
-                            val provider = cameraProviderFuture.get()
-                            val preview = Preview.Builder().build().also {
-                                it.setSurfaceProvider(previewView.surfaceProvider)
-                            }
-                            val analysis = ImageAnalysis.Builder()
-                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                .build()
-
-                            analysis.setAnalyzer(executor) { imageProxy ->
-                                val now = System.currentTimeMillis()
-                                val mediaImage = imageProxy.image
-                                if (mediaImage != null && now - lastScanTime > 1600L) {
-                                    val inputImage = InputImage.fromMediaImage(
-                                        mediaImage,
-                                        imageProxy.imageInfo.rotationDegrees
-                                    )
-                                    if (scanMode == "QR") {
-                                        barcodeScanner.process(inputImage)
-                                            .addOnSuccessListener { barcodes ->
-                                                val raw = barcodes.firstOrNull()?.rawValue
-                                                if (!raw.isNullOrBlank()) {
-                                                    lastScanTime = System.currentTimeMillis()
-                                                    onQrDetected(raw)
-                                                }
-                                            }
-                                            .addOnCompleteListener { imageProxy.close() }
-                                    } else {
-                                        faceDetector.process(inputImage)
-                                            .addOnSuccessListener { faces ->
-                                                val face = faces.firstOrNull()
-                                                if (face != null) {
-                                                    val sig = FaceRecognitionHelper.buildGeometricSignature(face)
-                                                    if (sig != null) {
-                                                        lastScanTime = System.currentTimeMillis()
-                                                        onFaceSignatureDetected(sig)
-                                                    }
-                                                }
-                                            }
-                                            .addOnCompleteListener { imageProxy.close() }
-                                    }
-                                } else {
-                                    imageProxy.close()
-                                }
-                            }
-
-                            val selector = if (scanMode == "FACE") {
-                                CameraSelector.DEFAULT_FRONT_CAMERA
-                            } else {
-                                CameraSelector.DEFAULT_BACK_CAMERA
-                            }
-                            try {
-                                provider.unbindAll()
-                                provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
-                            } catch (_: Exception) {
-                            }
-                        }, ContextCompat.getMainExecutor(ctx))
-                        previewView
+                        PreviewView(ctx).also { previewViewRef = it }
                     }
                 )
+
+                // زر قلب الكاميرا (أمامية / خلفية)
+                IconButton(
+                    onClick = { useFrontCamera = !useFrontCamera },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                ) {
+                    Icon(
+                        Icons.Default.Cameraswitch,
+                        contentDescription = "تبديل الكاميرا",
+                        tint = Color.White
+                    )
+                }
 
                 // إطار تصويب بصري
                 Box(
                     modifier = Modifier
-                        .size(220.dp)
-                        .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
-                )
+                        .size(if (scanMode == "FACE") 240.dp else 220.dp)
+                        .border(
+                            2.5.dp,
+                            if (scanMode == "FACE") Color(0xFF34D399) else Color.White.copy(alpha = 0.9f),
+                            RoundedCornerShape(if (scanMode == "FACE") 120.dp else 18.dp)
+                        ),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    if (scanMode == "FACE") {
+                        Row(
+                            modifier = Modifier
+                                .padding(bottom = 10.dp)
+                                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Face, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(16.dp))
+                            Text(" ضع الوجه داخل الدائرة", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
         }
 
@@ -237,7 +333,7 @@ fun QrAndFaceScannerScreen(
             val bgColor = when (fb) {
                 is ScanResultUi.Success -> if (fb.isLate) Color(0xFFFEF3C7) else Color(0xFFD1FAE5)
                 is ScanResultUi.Duplicate -> Color(0xFFE0F2FE)
-                is ScanResultUi.UnknownQr -> Color(0xFFEDE9FE)
+                is ScanResultUi.UnknownQr -> Color(0xFFCCFBF1)
                 is ScanResultUi.Error -> Color(0xFFFEE2E2)
             }
             val msg = when (fb) {
@@ -248,12 +344,11 @@ fun QrAndFaceScannerScreen(
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = bgColor)
+                colors = CardDefaults.cardColors(containerColor = bgColor),
+                shape = RoundedCornerShape(14.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -261,9 +356,7 @@ fun QrAndFaceScannerScreen(
                     Button(
                         onClick = onDismissFeedback,
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark)
-                    ) {
-                        Text("حسناً")
-                    }
+                    ) { Text("حسناً") }
                 }
             }
         }

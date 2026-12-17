@@ -7,10 +7,10 @@ public final class BuildConfig {
   public static final boolean DEBUG = Boolean.parseBoolean("true");
   public static final String APPLICATION_ID = "com.hader.attendance";
   public static final String BUILD_TYPE = "debug";
-  public static final int VERSION_CODE = 14;
-  public static final String VERSION_NAME = "1.1.1";
+  public static final int VERSION_CODE = 15;
+  public static final String VERSION_NAME = "1.2.0";
   // Field from default config.
-  public static final String SUPABASE_ANON_KEY = "";
+  public static final String SUPABASE_ANON_KEY = "sb_publishable_tPtwzFaSyvfGe074psvd4Q_JlKML__z";
   // Field from default config.
-  public static final String SUPABASE_URL = "";
+  public static final String SUPABASE_URL = "https://phywyyzqdloyzrahchdq.supabase.co";
 }

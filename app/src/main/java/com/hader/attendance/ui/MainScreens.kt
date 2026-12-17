@@ -17,12 +17,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,11 +36,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -88,6 +97,7 @@ fun HaderRootApp(
         val showGmailLink by viewModel.showGmailLinkScreen.collectAsState()
         val loggedInMember by viewModel.loggedInMember.collectAsState()
         val pendingBadgeRole by viewModel.pendingLoginScanRole.collectAsState()
+        val enrollingFacePerson by viewModel.enrollingFacePerson.collectAsState()
         val loginError by viewModel.loginError.collectAsState()
         val campaign by viewModel.campaign.collectAsState()
         val people by viewModel.people.collectAsState()
@@ -104,6 +114,8 @@ fun HaderRootApp(
         val snackbarHostState = remember { SnackbarHostState() }
         var selectedTab by remember { mutableIntStateOf(0) }
         var selectedMemberForQr by remember { mutableStateOf<PersonEntity?>(null) }
+        var editingPerson by remember { mutableStateOf<PersonEntity?>(null) }
+        var supervisorCardUser by remember { mutableStateOf<UserEntity?>(null) }
 
         LaunchedEffect(toastMessage) {
             toastMessage?.let {
@@ -112,7 +124,6 @@ fun HaderRootApp(
             }
         }
 
-        // شاشة ربط Gmail بعد العمل محلياً أو لبدء حملة سحابية
         if (showGmailLink) {
             OwnerGmailLinkScreen(
                 campaign = activeCampaign,
@@ -124,7 +135,6 @@ fun HaderRootApp(
             return@CompositionLocalProvider
         }
 
-        // شاشة مسح البطاقة لتسجيل الدخول (مشرف أو عضو)
         if (pendingBadgeRole != null) {
             Column(modifier = Modifier.fillMaxSize()) {
                 TextButton(onClick = { viewModel.cancelBadgeLoginScan() }, modifier = Modifier.padding(8.dp)) {
@@ -134,11 +144,8 @@ fun HaderRootApp(
                     faceRecognitionEnabled = false,
                     scanFeedback = scanFeedback,
                     onQrDetected = { code ->
-                        if (pendingBadgeRole == "SUPERVISOR") {
-                            viewModel.loginSupervisorByIdentifier(code)
-                        } else {
-                            viewModel.loginMemberByIdentifier(code)
-                        }
+                        if (pendingBadgeRole == "SUPERVISOR") viewModel.loginSupervisorByIdentifier(code)
+                        else viewModel.loginMemberByIdentifier(code)
                     },
                     onFaceSignatureDetected = {},
                     onDismissFeedback = { viewModel.clearScanFeedback() }
@@ -147,7 +154,21 @@ fun HaderRootApp(
             return@CompositionLocalProvider
         }
 
-        // بوابة تسجيل الدخول الموحدة (مالك / مشرف / عضو أو طالب)
+        // شاشة تسجيل بصمة وجه طالب
+        enrollingFacePerson?.let { target ->
+            QrAndFaceScannerScreen(
+                faceRecognitionEnabled = true,
+                scanFeedback = null,
+                onQrDetected = {},
+                onFaceSignatureDetected = { sig -> viewModel.saveEnrolledFaceSignature(sig) },
+                onDismissFeedback = {},
+                enrollOnlyMode = true,
+                enrollTargetName = target.fullName,
+                onCancelEnroll = { viewModel.cancelFaceEnrollment() }
+            )
+            return@CompositionLocalProvider
+        }
+
         if (!isUnlocked) {
             UnifiedLoginScreen(
                 campaign = activeCampaign,
@@ -168,16 +189,24 @@ fun HaderRootApp(
             return@CompositionLocalProvider
         }
 
-        // واجهة العضو / الطالب المستقلة
         loggedInMember?.let { member ->
             MemberPortalScreen(
                 campaign = activeCampaign,
                 person = member,
                 records = allAttendance.filter { it.personId == member.id },
+                onLinkMemberEmail = { pickedEmail -> viewModel.linkMemberEmail(member, pickedEmail) },
                 onLogout = { viewModel.logoutToLoginScreen() }
             )
             return@CompositionLocalProvider
         }
+
+        val navColors = NavigationBarItemDefaults.colors(
+            selectedIconColor = EmeraldDark,
+            selectedTextColor = EmeraldDark,
+            indicatorColor = EmeraldLight,
+            unselectedIconColor = Color(0xFF64748B),
+            unselectedTextColor = Color(0xFF64748B)
+        )
 
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -212,11 +241,11 @@ fun HaderRootApp(
             },
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("الرئيسية") })
-                    NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) }, label = { Text("الماسح") })
-                    NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.People, contentDescription = null) }, label = { Text(activeCampaign.memberLabel) })
-                    NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Assessment, contentDescription = null) }, label = { Text("التقارير") })
-                    NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("الإعدادات") })
+                    NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("الرئيسية") }, colors = navColors)
+                    NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.QrCodeScanner, null) }, label = { Text("الماسح") }, colors = navColors)
+                    NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.People, null) }, label = { Text(activeCampaign.memberLabel) }, colors = navColors)
+                    NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Assessment, null) }, label = { Text("التقارير") }, colors = navColors)
+                    NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("الإعدادات") }, colors = navColors)
                 }
             }
         ) { innerPadding ->
@@ -224,24 +253,67 @@ fun HaderRootApp(
                 when (selectedTab) {
                     0 -> DashboardTab(activeCampaign, people, todayAttendance, { selectedTab = 1 }, { viewModel.deleteAttendanceRecord(it) })
                     1 -> QrAndFaceScannerScreen(activeCampaign.faceRecognitionEnabled, scanFeedback, { viewModel.handleQrScanned(it) }, { viewModel.handleFaceSignatureScanned(it) }, { viewModel.clearScanFeedback() })
-                    2 -> PeopleTab(activeCampaign, people, { f, fa, fam, nid, ph -> viewModel.registerPersonFromQrAndCheckIn(QrGenerator.generateUniqueCode(), null, f, fa, fam, nid, ph, false) }, { viewModel.generateBlankQrBatch(20) }, { selectedMemberForQr = it }, { viewModel.manualCheckIn(it) })
+                    2 -> PeopleTab(
+                        campaign = activeCampaign,
+                        people = people,
+                        onAddPersonManual = { f, fa, fam, nid, ph, em ->
+                            viewModel.registerPersonFromQrAndCheckIn(QrGenerator.generateUniqueCode(), null, f, fa, fam, nid, ph, em, false)
+                        },
+                        onGenerateBlankQr = { viewModel.generateBlankQrBatch(20) },
+                        onShowQrCard = { selectedMemberForQr = it },
+                        onEditPerson = { editingPerson = it },
+                        onEnrollFace = { viewModel.startFaceEnrollment(it) },
+                        onManualCheckIn = { viewModel.manualCheckIn(it) }
+                    )
                     3 -> ReportsAndAuditTab(activeCampaign, people, allAttendance, auditLogs, currentUser.role == "OWNER")
-                    4 -> SettingsTab(activeCampaign, users, { n, lbl, s, g, face -> viewModel.updateCampaignSettings(n, lbl, s, g, face) }, { name, canExport -> viewModel.addSupervisor(name, canExport) }, { viewModel.toggleSupervisorRole(it) }, { viewModel.openGmailLinkScreen() }, { viewModel.logoutToLoginScreen() })
+                    4 -> SettingsTab(
+                        campaign = activeCampaign,
+                        users = users,
+                        onSaveSettings = { n, lbl, s, g, face -> viewModel.updateCampaignSettings(n, lbl, s, g, face) },
+                        onAddSupervisor = { name, phone, canExport -> viewModel.addSupervisor(name, phone, canExport) },
+                        onShowSupervisorCard = { supervisorCardUser = it },
+                        onToggleSupervisor = { viewModel.toggleSupervisorRole(it) },
+                        onOpenGmailLink = { viewModel.openGmailLinkScreen() },
+                        onLogout = { viewModel.logoutToLoginScreen() }
+                    )
                 }
             }
         }
 
+        // نافذة تسجيل شخص جديد عند مسح QR غير مسجل
         pendingUnknownQr?.let { (qrCode, placeholder) ->
             QuickAddUnknownQrDialog(
                 qrCode = qrCode,
                 memberLabel = activeCampaign.memberLabel,
                 onDismiss = { viewModel.clearPendingUnknownQr() },
-                onSave = { f, fa, fam, nid, ph ->
-                    viewModel.registerPersonFromQrAndCheckIn(qrCode, placeholder?.id, f, fa, fam, nid, ph, true)
+                onSave = { f, fa, fam, nid, ph, em ->
+                    viewModel.registerPersonFromQrAndCheckIn(qrCode, placeholder?.id, f, fa, fam, nid, ph, em, true)
                 }
             )
         }
 
+        // نافذة تعديل بيانات شخص أو حذف ملفه أو تسجيل بصمة الوجه / Gmail
+        editingPerson?.let { person ->
+            EditPersonDialog(
+                person = person,
+                memberLabel = activeCampaign.memberLabel,
+                onDismiss = { editingPerson = null },
+                onSave = { f, fa, fam, nid, ph, em ->
+                    viewModel.updatePersonDetails(person, f, fa, fam, nid, ph, em)
+                    editingPerson = null
+                },
+                onEnrollFace = {
+                    editingPerson = null
+                    viewModel.startFaceEnrollment(person)
+                },
+                onDelete = {
+                    viewModel.deletePerson(person)
+                    editingPerson = null
+                }
+            )
+        }
+
+        // بطاقة QR للعضو / الطالب
         selectedMemberForQr?.let { person ->
             val context = LocalContext.current
             val qrBitmap: Bitmap = remember(person.qrCode) { QrGenerator.createQrBitmap(person.qrCode, 400) }
@@ -255,7 +327,10 @@ fun HaderRootApp(
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                         Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR", modifier = Modifier.size(210.dp))
                         Spacer(Modifier.height(8.dp))
-                        Text("الرمز: ${person.qrCode}", fontWeight = FontWeight.Medium)
+                        Text("رمز الدخول: ${person.qrCode}", fontWeight = FontWeight.Bold)
+                        if (!person.email.isNullOrBlank()) {
+                            Text("Gmail: ${person.email}", style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)
+                        }
                         Text("النقاط: ${person.xpPoints} XP | السلسلة: $streak يوم")
                         Text("الشارة: $badge", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
                     }
@@ -268,6 +343,31 @@ fun HaderRootApp(
                 },
                 dismissButton = {
                     TextButton(onClick = { selectedMemberForQr = null }) { Text("إغلاق") }
+                }
+            )
+        }
+
+        // بطاقة دخول المشرف (الرمز الشخصي + QR)
+        supervisorCardUser?.let { sup ->
+            val code = sup.accessCode.ifBlank { sup.id }
+            val qrBitmap: Bitmap = remember(code) { QrGenerator.createQrBitmap(code, 400) }
+            AlertDialog(
+                onDismissRequest = { supervisorCardUser = null },
+                title = { Text("بطاقة دخول المشرف: ${sup.fullName}", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Supervisor QR", modifier = Modifier.size(200.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("رمز الدخول: $code", fontWeight = FontWeight.Bold, color = EmeraldDark)
+                        if (!sup.phone.isNullOrBlank()) {
+                            Text("الجوال: ${sup.phone}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("يمكن للمشرف تسجيل الدخول بمسح هذه البطاقة أو كتابة الرمز أعلاه.", style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { supervisorCardUser = null }) { Text("حسناً") }
                 }
             )
         }
@@ -302,7 +402,7 @@ private fun DashboardTab(
             }
         }
         item {
-            Button(onClick = onGoToScanner, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)) {
+            Button(onClick = onGoToScanner, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)) {
                 Icon(Icons.Default.QrCodeScanner, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("ابدأ مسح QR لتسجيل الحضور", fontWeight = FontWeight.Bold)
@@ -312,10 +412,10 @@ private fun DashboardTab(
             Text("سجل حضور اليوم (${TimeAndGamification.todayDateString()})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         if (todayAttendance.isEmpty()) {
-            item { Card(modifier = Modifier.fillMaxWidth()) { Text("لا يوجد حضور مسجّل اليوم بعد.", modifier = Modifier.padding(16.dp)) } }
+            item { Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) { Text("لا يوجد حضور مسجّل اليوم بعد.", modifier = Modifier.padding(16.dp)) } }
         } else {
             items(todayAttendance) { rec ->
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(rec.personNameSnapshot, fontWeight = FontWeight.Bold)
@@ -336,7 +436,7 @@ private fun DashboardTab(
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier, accent: Color) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
         Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = accent)
             Text(label, style = MaterialTheme.typography.labelMedium, color = Color(0xFF475569))
@@ -348,33 +448,102 @@ private fun StatCard(label: String, value: String, modifier: Modifier, accent: C
 private fun PeopleTab(
     campaign: CampaignEntity,
     people: List<PersonEntity>,
-    onAddPersonManual: (String, String, String, String?, String?) -> Unit,
+    onAddPersonManual: (String, String, String, String?, String?, String?) -> Unit,
     onGenerateBlankQr: () -> Unit,
     onShowQrCard: (PersonEntity) -> Unit,
+    onEditPerson: (PersonEntity) -> Unit,
+    onEnrollFace: (PersonEntity) -> Unit,
     onManualCheckIn: (PersonEntity) -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf("REGISTERED") } // ALL, REGISTERED, PLACEHOLDER
+
+    val filtered = people.filter { p ->
+        val matchesTab = when (filterMode) {
+            "REGISTERED" -> !p.isPlaceholder
+            "PLACEHOLDER" -> p.isPlaceholder
+            else -> true
+        }
+        val q = searchQuery.trim().lowercase()
+        val matchesSearch = q.isBlank() ||
+            p.fullName.lowercase().contains(q) ||
+            p.qrCode.lowercase().contains(q) ||
+            (p.phone ?: "").contains(q) ||
+            (p.nationalId ?: "").contains(q)
+        matchesTab && matchesSearch
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showAddDialog = true }, modifier = Modifier.weight(1f)) { Text("إضافة جديد") }
-            OutlinedButton(onClick = onGenerateBlankQr, modifier = Modifier.weight(1f)) { Text("توليد 20 بطاقة QR") }
+            Button(onClick = { showAddDialog = true }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("إضافة جديد") }
+            OutlinedButton(onClick = onGenerateBlankQr, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("توليد 20 بطاقة QR") }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("بحث بالاسم أو QR أو الجوال أو الهوية") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = filterMode == "REGISTERED",
+                onClick = { filterMode = "REGISTERED" },
+                label = { Text("المسجلون (${people.count { !it.isPlaceholder }})") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EmeraldLight, selectedLabelColor = EmeraldDark)
+            )
+            FilterChip(
+                selected = filterMode == "PLACEHOLDER",
+                onClick = { filterMode = "PLACEHOLDER" },
+                label = { Text("بطاقات فارغة (${people.count { it.isPlaceholder }})") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EmeraldLight, selectedLabelColor = EmeraldDark)
+            )
+            FilterChip(
+                selected = filterMode == "ALL",
+                onClick = { filterMode = "ALL" },
+                label = { Text("الكل") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EmeraldLight, selectedLabelColor = EmeraldDark)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(people) { person ->
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(person.fullName, fontWeight = FontWeight.Bold)
-                            Text("QR: ${person.qrCode} | ${person.xpPoints} XP", style = MaterialTheme.typography.bodySmall)
-                            if (person.isPlaceholder) {
-                                Text("بطاقة جاهزة غير مربوطة", color = Color(0xFF7C3AED), style = MaterialTheme.typography.labelSmall)
+            items(filtered) { person ->
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(person.fullName, fontWeight = FontWeight.Bold)
+                                Text("QR: ${person.qrCode} | ${person.xpPoints} XP", style = MaterialTheme.typography.bodySmall)
+                                if (!person.email.isNullOrBlank()) {
+                                    Text("Gmail: ${person.email}", style = MaterialTheme.typography.labelSmall, color = EmeraldPrimary)
+                                }
+                                if (person.isPlaceholder) {
+                                    Text("بطاقة جاهزة غير مربوطة", color = Color(0xFF0284C7), style = MaterialTheme.typography.labelSmall)
+                                } else if (!person.faceSignature.isNullOrBlank()) {
+                                    Text("بصمة الوجه مسجّلة ✅", color = Color(0xFF059669), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            IconButton(onClick = { onEditPerson(person) }) {
+                                Icon(Icons.Default.Edit, contentDescription = "تعديل", tint = EmeraldDark)
                             }
                         }
-                        Row {
-                            TextButton(onClick = { onShowQrCard(person) }) { Text("بطاقة QR") }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { onShowQrCard(person) }) {
+                                Icon(Icons.Default.QrCode2, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("بطاقة QR")
+                            }
                             if (!person.isPlaceholder) {
+                                TextButton(onClick = { onEnrollFace(person) }) {
+                                    Icon(Icons.Default.Face, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (person.faceSignature.isNullOrBlank()) "تسجيل الوجه" else "تحديث الوجه")
+                                }
                                 TextButton(onClick = { onManualCheckIn(person) }) { Text("تحضير") }
                             }
                         }
@@ -385,8 +554,8 @@ private fun PeopleTab(
     }
 
     if (showAddDialog) {
-        QuickAddUnknownQrDialog("توليد تلقائي", campaign.memberLabel, { showAddDialog = false }) { f, fa, fam, nid, ph ->
-            onAddPersonManual(f, fa, fam, nid, ph)
+        QuickAddUnknownQrDialog("توليد تلقائي", campaign.memberLabel, { showAddDialog = false }) { f, fa, fam, nid, ph, em ->
+            onAddPersonManual(f, fa, fam, nid, ph, em)
             showAddDialog = false
         }
     }
@@ -397,13 +566,15 @@ private fun QuickAddUnknownQrDialog(
     qrCode: String,
     memberLabel: String,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String?, String?) -> Unit
+    onSave: (String, String, String, String?, String?, String?) -> Unit
 ) {
     var first by remember { mutableStateOf("") }
     var father by remember { mutableStateOf("") }
     var family by remember { mutableStateOf("") }
     var nationalId by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    val pickGmail = rememberGoogleAccountPicker { picked -> email = picked }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -416,9 +587,62 @@ private fun QuickAddUnknownQrDialog(
                 OutlinedTextField(value = family, onValueChange = { family = it }, label = { Text("العائلة") }, singleLine = true)
                 OutlinedTextField(value = nationalId, onValueChange = { nationalId = it }, label = { Text("رقم الهوية (اختياري)") }, singleLine = true)
                 OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("رقم الجوال (اختياري)") }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Gmail (اختياري)") }, modifier = Modifier.weight(1f), singleLine = true)
+                    IconButton(onClick = pickGmail) { Icon(Icons.Default.AlternateEmail, contentDescription = "اختر Gmail", tint = EmeraldPrimary) }
+                }
             }
         },
-        confirmButton = { Button(onClick = { onSave(first, father, family, nationalId, phone) }) { Text("حفظ وتسجيل الحضور") } },
+        confirmButton = { Button(onClick = { onSave(first, father, family, nationalId, phone, email) }) { Text("حفظ وتسجيل الحضور") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
+@Composable
+private fun EditPersonDialog(
+    person: PersonEntity,
+    memberLabel: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String?, String?, String?) -> Unit,
+    onEnrollFace: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var first by remember { mutableStateOf(person.firstName) }
+    var father by remember { mutableStateOf(person.fatherName) }
+    var family by remember { mutableStateOf(person.familyName) }
+    var nationalId by remember { mutableStateOf(person.nationalId ?: "") }
+    var phone by remember { mutableStateOf(person.phone ?: "") }
+    var email by remember { mutableStateOf(person.email ?: "") }
+    val pickGmail = rememberGoogleAccountPicker { picked -> email = picked }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("تعديل ملف ($memberLabel)", fontWeight = FontWeight.Bold)
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color(0xFFDC2626)) }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("رمز QR: ${person.qrCode}", style = MaterialTheme.typography.labelMedium, color = EmeraldPrimary)
+                OutlinedTextField(value = first, onValueChange = { first = it }, label = { Text("الاسم الأول *") }, singleLine = true)
+                OutlinedTextField(value = father, onValueChange = { father = it }, label = { Text("اسم الأب") }, singleLine = true)
+                OutlinedTextField(value = family, onValueChange = { family = it }, label = { Text("العائلة") }, singleLine = true)
+                OutlinedTextField(value = nationalId, onValueChange = { nationalId = it }, label = { Text("رقم الهوية") }, singleLine = true)
+                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("رقم الجوال") }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("حساب Gmail") }, modifier = Modifier.weight(1f), singleLine = true)
+                    IconButton(onClick = pickGmail) { Icon(Icons.Default.AlternateEmail, contentDescription = "اختر Gmail", tint = EmeraldPrimary) }
+                }
+                OutlinedButton(onClick = onEnrollFace, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Face, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (person.faceSignature.isNullOrBlank()) "تسجيل بصمة الوجه الآن" else "تحديث بصمة الوجه ✅")
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onSave(first, father, family, nationalId, phone, email) }) { Text("حفظ التعديلات") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
 }
@@ -440,11 +664,11 @@ private fun ReportsAndAuditTab(
                 Button(onClick = {
                     val file = ExportManager.exportAttendanceCsv(context, campaign, allAttendance)
                     ExportManager.shareFile(context, file, "text/csv", "مشاركة تقرير CSV")
-                }, modifier = Modifier.weight(1f)) { Text("تصدير CSV") }
+                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("تصدير CSV") }
                 OutlinedButton(onClick = {
                     val file = ExportManager.exportJsonBackup(context, campaign, people, allAttendance)
                     ExportManager.shareFile(context, file, "application/json", "حفظ نسخة احتياطية JSON")
-                }, modifier = Modifier.weight(1f)) { Text("نسخة JSON") }
+                }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("نسخة JSON") }
             }
         }
         item {
@@ -457,7 +681,7 @@ private fun ReportsAndAuditTab(
             item { Text("لا توجد عمليات مسجلة بعد.") }
         } else {
             items(auditLogs) { log ->
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(log.description, fontWeight = FontWeight.Medium)
                         Text("${log.actorName} • ${TimeAndGamification.formatDateTime(log.createdAtMillis)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
@@ -473,7 +697,8 @@ private fun SettingsTab(
     campaign: CampaignEntity,
     users: List<UserEntity>,
     onSaveSettings: (String, String, String, Int, Boolean) -> Unit,
-    onAddSupervisor: (String, Boolean) -> Unit,
+    onAddSupervisor: (String, String?, Boolean) -> Unit,
+    onShowSupervisorCard: (UserEntity) -> Unit,
     onToggleSupervisor: (UserEntity) -> Unit,
     onOpenGmailLink: () -> Unit,
     onLogout: () -> Unit
@@ -484,10 +709,11 @@ private fun SettingsTab(
     var grace by remember(campaign.graceMinutes) { mutableStateOf(campaign.graceMinutes.toString()) }
     var faceEnabled by remember(campaign.faceRecognitionEnabled) { mutableStateOf(campaign.faceRecognitionEnabled) }
     var newSupName by remember { mutableStateOf("") }
+    var newSupPhone by remember { mutableStateOf("") }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Button(onClick = onOpenGmailLink, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)) {
+            Button(onClick = onOpenGmailLink, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)) {
                 Icon(Icons.Default.CloudUpload, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (campaign.ownerEmail.isNullOrBlank()) "ربط حساب Gmail والرفع للسحابة" else "الحساب السحابي: ${campaign.ownerEmail}")
@@ -504,30 +730,43 @@ private fun SettingsTab(
                 Switch(checked = faceEnabled, onCheckedChange = { faceEnabled = it })
             }
         }
-        item { Button(onClick = { onSaveSettings(name, memberLabel, startTime, grace.toIntOrNull() ?: 10, faceEnabled) }, modifier = Modifier.fillMaxWidth()) { Text("حفظ الإعدادات") } }
+        item { Button(onClick = { onSaveSettings(name, memberLabel, startTime, grace.toIntOrNull() ?: 10, faceEnabled) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("حفظ الإعدادات") } }
         item {
             Spacer(Modifier.height(8.dp))
-            Text("إدارة المشرفين", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("إدارة المشرفين (يولّد رمز وبطاقة QR تلقائياً)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(value = newSupName, onValueChange = { newSupName = it }, label = { Text("اسم المشرف الجديد") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = newSupName, onValueChange = { newSupName = it }, label = { Text("اسم المشرف الجديد") }, modifier = Modifier.weight(1f), singleLine = true)
-                Button(onClick = { onAddSupervisor(newSupName, false); newSupName = "" }) { Text("إضافة") }
+                OutlinedTextField(value = newSupPhone, onValueChange = { newSupPhone = it }, label = { Text("رقم الجوال (اختياري)") }, modifier = Modifier.weight(1f), singleLine = true)
+                Button(onClick = {
+                    onAddSupervisor(newSupName, newSupPhone, false)
+                    newSupName = ""
+                    newSupPhone = ""
+                }) { Text("إضافة") }
             }
         }
         items(users) { user ->
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(user.fullName, fontWeight = FontWeight.Bold)
-                        Text("${user.role} • ${if (user.isActive) "نشط" else "معلّق"}", style = MaterialTheme.typography.bodySmall)
+                        Text("${if (user.role == "OWNER") "مالك" else "مشرف"} • ${if (user.isActive) "نشط" else "معلّق"}", style = MaterialTheme.typography.bodySmall)
+                        if (user.role == "SUPERVISOR") {
+                            Text("رمز الدخول: ${user.accessCode.ifBlank { user.id }}", color = EmeraldPrimary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
                     }
                     if (user.role != "OWNER") {
-                        TextButton(onClick = { onToggleSupervisor(user) }) { Text(if (user.isActive) "تعليق" else "تفعيل") }
+                        Row {
+                            TextButton(onClick = { onShowSupervisorCard(user) }) { Text("بطاقة الدخول") }
+                            TextButton(onClick = { onToggleSupervisor(user) }) { Text(if (user.isActive) "تعليق" else "تفعيل") }
+                        }
                     }
                 }
             }
         }
         item {
-            OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Text("تسجيل الخروج / تبديل الدور")
             }
         }

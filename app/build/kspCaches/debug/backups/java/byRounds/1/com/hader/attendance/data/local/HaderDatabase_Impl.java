@@ -50,18 +50,18 @@ public final class HaderDatabase_Impl extends HaderDatabase {
   @Override
   @NonNull
   protected SupportSQLiteOpenHelper createOpenHelper(@NonNull final DatabaseConfiguration config) {
-    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(2) {
+    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(3) {
       @Override
       public void createAllTables(@NonNull final SupportSQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `campaigns` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `memberLabel` TEXT NOT NULL, `ownerEmail` TEXT, `startTimeHhmm` TEXT NOT NULL, `graceMinutes` INTEGER NOT NULL, `faceRecognitionEnabled` INTEGER NOT NULL, `requireBiometricOnStart` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS `app_users` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `fullName` TEXT NOT NULL, `role` TEXT NOT NULL, `accessCode` TEXT NOT NULL, `phone` TEXT, `email` TEXT, `canScanQr` INTEGER NOT NULL, `canAddPeople` INTEGER NOT NULL, `canExport` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `linkedPersonId` TEXT, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
-        db.execSQL("CREATE TABLE IF NOT EXISTS `people` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `qrCode` TEXT NOT NULL, `firstName` TEXT NOT NULL, `fatherName` TEXT NOT NULL, `familyName` TEXT NOT NULL, `nationalId` TEXT, `phone` TEXT, `faceSignature` TEXT, `isPlaceholder` INTEGER NOT NULL, `xpPoints` INTEGER NOT NULL, `synced` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `people` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `qrCode` TEXT NOT NULL, `firstName` TEXT NOT NULL, `fatherName` TEXT NOT NULL, `familyName` TEXT NOT NULL, `nationalId` TEXT, `phone` TEXT, `email` TEXT, `faceSignature` TEXT, `isPlaceholder` INTEGER NOT NULL, `xpPoints` INTEGER NOT NULL, `synced` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_people_qrCode` ON `people` (`qrCode`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS `attendance_records` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `personId` TEXT NOT NULL, `personNameSnapshot` TEXT NOT NULL, `attendanceDate` TEXT NOT NULL, `checkInTimeMillis` INTEGER NOT NULL, `checkOutTimeMillis` INTEGER, `status` TEXT NOT NULL, `lateMinutes` INTEGER NOT NULL, `method` TEXT NOT NULL, `recordedByUserId` TEXT NOT NULL, `recordedByName` TEXT NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_attendance_records_personId_attendanceDate` ON `attendance_records` (`personId`, `attendanceDate`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS `audit_logs` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `actorUserId` TEXT NOT NULL, `actorName` TEXT NOT NULL, `actionType` TEXT NOT NULL, `description` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)");
-        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fc172d66c828b84331aef6ccc66abf32')");
+        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f62c977d7f2d94ce0f580f3763aa547a')");
       }
 
       @Override
@@ -156,7 +156,7 @@ public final class HaderDatabase_Impl extends HaderDatabase {
                   + " Expected:\n" + _infoAppUsers + "\n"
                   + " Found:\n" + _existingAppUsers);
         }
-        final HashMap<String, TableInfo.Column> _columnsPeople = new HashMap<String, TableInfo.Column>(14);
+        final HashMap<String, TableInfo.Column> _columnsPeople = new HashMap<String, TableInfo.Column>(15);
         _columnsPeople.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("campaignId", new TableInfo.Column("campaignId", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("qrCode", new TableInfo.Column("qrCode", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
@@ -165,6 +165,7 @@ public final class HaderDatabase_Impl extends HaderDatabase {
         _columnsPeople.put("familyName", new TableInfo.Column("familyName", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("nationalId", new TableInfo.Column("nationalId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("phone", new TableInfo.Column("phone", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsPeople.put("email", new TableInfo.Column("email", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("faceSignature", new TableInfo.Column("faceSignature", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("isPlaceholder", new TableInfo.Column("isPlaceholder", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsPeople.put("xpPoints", new TableInfo.Column("xpPoints", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
@@ -225,7 +226,7 @@ public final class HaderDatabase_Impl extends HaderDatabase {
         }
         return new RoomOpenHelper.ValidationResult(true, null);
       }
-    }, "fc172d66c828b84331aef6ccc66abf32", "816e89c3547a35059c746bd7d0a3453b");
+    }, "f62c977d7f2d94ce0f580f3763aa547a", "4144fd9b158aceaa5f45112227d5c827");
     final SupportSQLiteOpenHelper.Configuration _sqliteConfig = SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(_openCallback).build();
     final SupportSQLiteOpenHelper _helper = config.sqliteOpenHelperFactory.create(_sqliteConfig);
     return _helper;

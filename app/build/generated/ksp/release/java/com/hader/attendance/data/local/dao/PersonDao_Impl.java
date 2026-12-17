@@ -50,7 +50,7 @@ public final class PersonDao_Impl implements PersonDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT OR REPLACE INTO `people` (`id`,`campaignId`,`qrCode`,`firstName`,`fatherName`,`familyName`,`nationalId`,`phone`,`faceSignature`,`isPlaceholder`,`xpPoints`,`synced`,`createdAtMillis`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        return "INSERT OR REPLACE INTO `people` (`id`,`campaignId`,`qrCode`,`firstName`,`fatherName`,`familyName`,`nationalId`,`phone`,`email`,`faceSignature`,`isPlaceholder`,`xpPoints`,`synced`,`createdAtMillis`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -72,25 +72,30 @@ public final class PersonDao_Impl implements PersonDao {
         } else {
           statement.bindString(8, entity.getPhone());
         }
-        if (entity.getFaceSignature() == null) {
+        if (entity.getEmail() == null) {
           statement.bindNull(9);
         } else {
-          statement.bindString(9, entity.getFaceSignature());
+          statement.bindString(9, entity.getEmail());
+        }
+        if (entity.getFaceSignature() == null) {
+          statement.bindNull(10);
+        } else {
+          statement.bindString(10, entity.getFaceSignature());
         }
         final int _tmp = entity.isPlaceholder() ? 1 : 0;
-        statement.bindLong(10, _tmp);
-        statement.bindLong(11, entity.getXpPoints());
+        statement.bindLong(11, _tmp);
+        statement.bindLong(12, entity.getXpPoints());
         final int _tmp_1 = entity.getSynced() ? 1 : 0;
-        statement.bindLong(12, _tmp_1);
-        statement.bindLong(13, entity.getCreatedAtMillis());
-        statement.bindLong(14, entity.getUpdatedAtMillis());
+        statement.bindLong(13, _tmp_1);
+        statement.bindLong(14, entity.getCreatedAtMillis());
+        statement.bindLong(15, entity.getUpdatedAtMillis());
       }
     };
     this.__insertionAdapterOfPersonEntity_1 = new EntityInsertionAdapter<PersonEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT OR IGNORE INTO `people` (`id`,`campaignId`,`qrCode`,`firstName`,`fatherName`,`familyName`,`nationalId`,`phone`,`faceSignature`,`isPlaceholder`,`xpPoints`,`synced`,`createdAtMillis`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        return "INSERT OR IGNORE INTO `people` (`id`,`campaignId`,`qrCode`,`firstName`,`fatherName`,`familyName`,`nationalId`,`phone`,`email`,`faceSignature`,`isPlaceholder`,`xpPoints`,`synced`,`createdAtMillis`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -112,25 +117,30 @@ public final class PersonDao_Impl implements PersonDao {
         } else {
           statement.bindString(8, entity.getPhone());
         }
-        if (entity.getFaceSignature() == null) {
+        if (entity.getEmail() == null) {
           statement.bindNull(9);
         } else {
-          statement.bindString(9, entity.getFaceSignature());
+          statement.bindString(9, entity.getEmail());
+        }
+        if (entity.getFaceSignature() == null) {
+          statement.bindNull(10);
+        } else {
+          statement.bindString(10, entity.getFaceSignature());
         }
         final int _tmp = entity.isPlaceholder() ? 1 : 0;
-        statement.bindLong(10, _tmp);
-        statement.bindLong(11, entity.getXpPoints());
+        statement.bindLong(11, _tmp);
+        statement.bindLong(12, entity.getXpPoints());
         final int _tmp_1 = entity.getSynced() ? 1 : 0;
-        statement.bindLong(12, _tmp_1);
-        statement.bindLong(13, entity.getCreatedAtMillis());
-        statement.bindLong(14, entity.getUpdatedAtMillis());
+        statement.bindLong(13, _tmp_1);
+        statement.bindLong(14, entity.getCreatedAtMillis());
+        statement.bindLong(15, entity.getUpdatedAtMillis());
       }
     };
     this.__updateAdapterOfPersonEntity = new EntityDeletionOrUpdateAdapter<PersonEntity>(__db) {
       @Override
       @NonNull
       protected String createQuery() {
-        return "UPDATE OR ABORT `people` SET `id` = ?,`campaignId` = ?,`qrCode` = ?,`firstName` = ?,`fatherName` = ?,`familyName` = ?,`nationalId` = ?,`phone` = ?,`faceSignature` = ?,`isPlaceholder` = ?,`xpPoints` = ?,`synced` = ?,`createdAtMillis` = ?,`updatedAtMillis` = ? WHERE `id` = ?";
+        return "UPDATE OR ABORT `people` SET `id` = ?,`campaignId` = ?,`qrCode` = ?,`firstName` = ?,`fatherName` = ?,`familyName` = ?,`nationalId` = ?,`phone` = ?,`email` = ?,`faceSignature` = ?,`isPlaceholder` = ?,`xpPoints` = ?,`synced` = ?,`createdAtMillis` = ?,`updatedAtMillis` = ? WHERE `id` = ?";
       }
 
       @Override
@@ -152,19 +162,24 @@ public final class PersonDao_Impl implements PersonDao {
         } else {
           statement.bindString(8, entity.getPhone());
         }
-        if (entity.getFaceSignature() == null) {
+        if (entity.getEmail() == null) {
           statement.bindNull(9);
         } else {
-          statement.bindString(9, entity.getFaceSignature());
+          statement.bindString(9, entity.getEmail());
+        }
+        if (entity.getFaceSignature() == null) {
+          statement.bindNull(10);
+        } else {
+          statement.bindString(10, entity.getFaceSignature());
         }
         final int _tmp = entity.isPlaceholder() ? 1 : 0;
-        statement.bindLong(10, _tmp);
-        statement.bindLong(11, entity.getXpPoints());
+        statement.bindLong(11, _tmp);
+        statement.bindLong(12, entity.getXpPoints());
         final int _tmp_1 = entity.getSynced() ? 1 : 0;
-        statement.bindLong(12, _tmp_1);
-        statement.bindLong(13, entity.getCreatedAtMillis());
-        statement.bindLong(14, entity.getUpdatedAtMillis());
-        statement.bindString(15, entity.getId());
+        statement.bindLong(13, _tmp_1);
+        statement.bindLong(14, entity.getCreatedAtMillis());
+        statement.bindLong(15, entity.getUpdatedAtMillis());
+        statement.bindString(16, entity.getId());
       }
     };
     this.__preparedStmtOfDeleteById = new SharedSQLiteStatement(__db) {
@@ -275,6 +290,7 @@ public final class PersonDao_Impl implements PersonDao {
           final int _cursorIndexOfFamilyName = CursorUtil.getColumnIndexOrThrow(_cursor, "familyName");
           final int _cursorIndexOfNationalId = CursorUtil.getColumnIndexOrThrow(_cursor, "nationalId");
           final int _cursorIndexOfPhone = CursorUtil.getColumnIndexOrThrow(_cursor, "phone");
+          final int _cursorIndexOfEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "email");
           final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsPlaceholder = CursorUtil.getColumnIndexOrThrow(_cursor, "isPlaceholder");
           final int _cursorIndexOfXpPoints = CursorUtil.getColumnIndexOrThrow(_cursor, "xpPoints");
@@ -308,6 +324,12 @@ public final class PersonDao_Impl implements PersonDao {
             } else {
               _tmpPhone = _cursor.getString(_cursorIndexOfPhone);
             }
+            final String _tmpEmail;
+            if (_cursor.isNull(_cursorIndexOfEmail)) {
+              _tmpEmail = null;
+            } else {
+              _tmpEmail = _cursor.getString(_cursorIndexOfEmail);
+            }
             final String _tmpFaceSignature;
             if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
               _tmpFaceSignature = null;
@@ -328,7 +350,7 @@ public final class PersonDao_Impl implements PersonDao {
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _item = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
+            _item = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpEmail,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
             _result.add(_item);
           }
           return _result;
@@ -363,6 +385,7 @@ public final class PersonDao_Impl implements PersonDao {
           final int _cursorIndexOfFamilyName = CursorUtil.getColumnIndexOrThrow(_cursor, "familyName");
           final int _cursorIndexOfNationalId = CursorUtil.getColumnIndexOrThrow(_cursor, "nationalId");
           final int _cursorIndexOfPhone = CursorUtil.getColumnIndexOrThrow(_cursor, "phone");
+          final int _cursorIndexOfEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "email");
           final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsPlaceholder = CursorUtil.getColumnIndexOrThrow(_cursor, "isPlaceholder");
           final int _cursorIndexOfXpPoints = CursorUtil.getColumnIndexOrThrow(_cursor, "xpPoints");
@@ -396,6 +419,12 @@ public final class PersonDao_Impl implements PersonDao {
             } else {
               _tmpPhone = _cursor.getString(_cursorIndexOfPhone);
             }
+            final String _tmpEmail;
+            if (_cursor.isNull(_cursorIndexOfEmail)) {
+              _tmpEmail = null;
+            } else {
+              _tmpEmail = _cursor.getString(_cursorIndexOfEmail);
+            }
             final String _tmpFaceSignature;
             if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
               _tmpFaceSignature = null;
@@ -416,7 +445,7 @@ public final class PersonDao_Impl implements PersonDao {
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _item = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
+            _item = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpEmail,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
             _result.add(_item);
           }
           return _result;
@@ -450,6 +479,7 @@ public final class PersonDao_Impl implements PersonDao {
           final int _cursorIndexOfFamilyName = CursorUtil.getColumnIndexOrThrow(_cursor, "familyName");
           final int _cursorIndexOfNationalId = CursorUtil.getColumnIndexOrThrow(_cursor, "nationalId");
           final int _cursorIndexOfPhone = CursorUtil.getColumnIndexOrThrow(_cursor, "phone");
+          final int _cursorIndexOfEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "email");
           final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsPlaceholder = CursorUtil.getColumnIndexOrThrow(_cursor, "isPlaceholder");
           final int _cursorIndexOfXpPoints = CursorUtil.getColumnIndexOrThrow(_cursor, "xpPoints");
@@ -482,6 +512,12 @@ public final class PersonDao_Impl implements PersonDao {
             } else {
               _tmpPhone = _cursor.getString(_cursorIndexOfPhone);
             }
+            final String _tmpEmail;
+            if (_cursor.isNull(_cursorIndexOfEmail)) {
+              _tmpEmail = null;
+            } else {
+              _tmpEmail = _cursor.getString(_cursorIndexOfEmail);
+            }
             final String _tmpFaceSignature;
             if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
               _tmpFaceSignature = null;
@@ -502,7 +538,7 @@ public final class PersonDao_Impl implements PersonDao {
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _result = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
+            _result = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpEmail,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
           } else {
             _result = null;
           }
@@ -536,6 +572,7 @@ public final class PersonDao_Impl implements PersonDao {
           final int _cursorIndexOfFamilyName = CursorUtil.getColumnIndexOrThrow(_cursor, "familyName");
           final int _cursorIndexOfNationalId = CursorUtil.getColumnIndexOrThrow(_cursor, "nationalId");
           final int _cursorIndexOfPhone = CursorUtil.getColumnIndexOrThrow(_cursor, "phone");
+          final int _cursorIndexOfEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "email");
           final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsPlaceholder = CursorUtil.getColumnIndexOrThrow(_cursor, "isPlaceholder");
           final int _cursorIndexOfXpPoints = CursorUtil.getColumnIndexOrThrow(_cursor, "xpPoints");
@@ -568,6 +605,12 @@ public final class PersonDao_Impl implements PersonDao {
             } else {
               _tmpPhone = _cursor.getString(_cursorIndexOfPhone);
             }
+            final String _tmpEmail;
+            if (_cursor.isNull(_cursorIndexOfEmail)) {
+              _tmpEmail = null;
+            } else {
+              _tmpEmail = _cursor.getString(_cursorIndexOfEmail);
+            }
             final String _tmpFaceSignature;
             if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
               _tmpFaceSignature = null;
@@ -588,7 +631,7 @@ public final class PersonDao_Impl implements PersonDao {
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _result = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
+            _result = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpEmail,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
           } else {
             _result = null;
           }
@@ -620,6 +663,7 @@ public final class PersonDao_Impl implements PersonDao {
           final int _cursorIndexOfFamilyName = CursorUtil.getColumnIndexOrThrow(_cursor, "familyName");
           final int _cursorIndexOfNationalId = CursorUtil.getColumnIndexOrThrow(_cursor, "nationalId");
           final int _cursorIndexOfPhone = CursorUtil.getColumnIndexOrThrow(_cursor, "phone");
+          final int _cursorIndexOfEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "email");
           final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsPlaceholder = CursorUtil.getColumnIndexOrThrow(_cursor, "isPlaceholder");
           final int _cursorIndexOfXpPoints = CursorUtil.getColumnIndexOrThrow(_cursor, "xpPoints");
@@ -653,6 +697,12 @@ public final class PersonDao_Impl implements PersonDao {
             } else {
               _tmpPhone = _cursor.getString(_cursorIndexOfPhone);
             }
+            final String _tmpEmail;
+            if (_cursor.isNull(_cursorIndexOfEmail)) {
+              _tmpEmail = null;
+            } else {
+              _tmpEmail = _cursor.getString(_cursorIndexOfEmail);
+            }
             final String _tmpFaceSignature;
             if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
               _tmpFaceSignature = null;
@@ -673,7 +723,7 @@ public final class PersonDao_Impl implements PersonDao {
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _item = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
+            _item = new PersonEntity(_tmpId,_tmpCampaignId,_tmpQrCode,_tmpFirstName,_tmpFatherName,_tmpFamilyName,_tmpNationalId,_tmpPhone,_tmpEmail,_tmpFaceSignature,_tmpIsPlaceholder,_tmpXpPoints,_tmpSynced,_tmpCreatedAtMillis,_tmpUpdatedAtMillis);
             _result.add(_item);
           }
           return _result;

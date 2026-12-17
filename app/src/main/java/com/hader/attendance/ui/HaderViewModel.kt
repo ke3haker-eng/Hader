@@ -56,19 +56,27 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _currentUser = MutableStateFlow(
-        UserEntity(
-            id = "owner-1",
-            fullName = "المالك الرئيسي",
-            role = "OWNER",
-            canScanQr = true,
-            canAddPeople = true,
-            canExport = true
-        )
+        UserEntity(id = "owner-1", fullName = "المالك الرئيسي", role = "OWNER", canScanQr = true, canAddPeople = true, canExport = true)
     )
     val currentUser: StateFlow<UserEntity> = _currentUser.asStateFlow()
 
     private val _isUnlocked = MutableStateFlow(false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
+
+    private val _loggedInMember = MutableStateFlow<PersonEntity?>(null)
+    val loggedInMember: StateFlow<PersonEntity?> = _loggedInMember.asStateFlow()
+
+    private val _showGmailLinkScreen = MutableStateFlow(false)
+    val showGmailLinkScreen: StateFlow<Boolean> = _showGmailLinkScreen.asStateFlow()
+
+    private val _loginError = MutableStateFlow<String?>(null)
+    val loginError: StateFlow<String?> = _loginError.asStateFlow()
+
+    private val _pendingLoginScanRole = MutableStateFlow<String?>(null)
+    val pendingLoginScanRole: StateFlow<String?> = _pendingLoginScanRole.asStateFlow()
+
+    private val _enrollingFacePerson = MutableStateFlow<PersonEntity?>(null)
+    val enrollingFacePerson: StateFlow<PersonEntity?> = _enrollingFacePerson.asStateFlow()
 
     private val _scanFeedback = MutableStateFlow<ScanResultUi?>(null)
     val scanFeedback: StateFlow<ScanResultUi?> = _scanFeedback.asStateFlow()
@@ -79,28 +87,38 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
-    fun unlockApp() {
-        _isUnlocked.value = true
-    }
+    fun unlockApp() { _isUnlocked.value = true }
+    fun lockApp() { _isUnlocked.value = false }
+    fun clearScanFeedback() { _scanFeedback.value = null }
+    fun clearPendingUnknownQr() { _pendingUnknownQr.value = null }
+    fun clearToast() { _toastMessage.value = null }
+    fun openGmailLinkScreen() { _showGmailLinkScreen.value = true }
+    fun closeGmailLinkScreen() { _showGmailLinkScreen.value = false }
+    fun startBadgeLoginScan(role: String) { _pendingLoginScanRole.value = role; _loginError.value = null }
+    fun cancelBadgeLoginScan() { _pendingLoginScanRole.value = null }
+    fun startFaceEnrollment(person: PersonEntity) { _enrollingFacePerson.value = person }
+    fun cancelFaceEnrollment() { _enrollingFacePerson.value = null }
 
-    fun lockApp() {
-        _isUnlocked.value = false
-    }
-
-    fun switchActiveUser(user: UserEntity) {
-        _currentUser.value = user
-    }
-
-    fun clearScanFeedback() {
-        _scanFeedback.value = null
-    }
-
-    fun clearPendingUnknownQr() {
-        _pendingUnknownQr.value = null
-    }
-
-    fun clearToast() {
-        _toastMessage.value = null
+    fun saveEnrolledFaceSignature(signature: String) {
+        val target = _enrollingFacePerson.value ?: return
+        viewModelScope.launch {
+            val updated = target.copy(faceSignature = signature, synced = false, updatedAtMillis = System.currentTimeMillis())
+            personDao.update(updated)
+            val actor = _currentUser.value
+            auditDao.insert(
+                AuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    campaignId = updated.campaignId,
+                    actorUserId = actor.id,
+                    actorName = actor.fullName,
+                    actionType = "ENROLL_FACE",
+                    description = "تسجيل بصمة الوجه للعضو: ${updated.fullName}"
+                )
+            )
+            _enrollingFacePerson.value = null
+            _toastMessage.value = "تم حفظ بصمة وجه ${updated.fullName} بنجاح ✅"
+            SyncWorker.enqueueNow(getApplication())
+        }
     }
 
     fun handleQrScanned(rawCode: String) {
@@ -126,7 +144,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val candidates = personDao.getAllPeople().filter { !it.isPlaceholder && !it.faceSignature.isNullOrBlank() }
             if (candidates.isEmpty()) {
-                _scanFeedback.value = ScanResultUi.Error("لا توجد بصمات وجوه مسجلة بعد. استخدم QR أو أضف بصمة وجه من ملف الشخص.")
+                _scanFeedback.value = ScanResultUi.Error("لا توجد بصمات وجوه مسجلة بعد. افتح ملف الطالب واضغط «تسجيل الوجه».")
                 return@launch
             }
             var best: PersonEntity? = null
@@ -160,26 +178,24 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         val (status, lateMinutes) = TimeAndGamification.evaluateStatus(now, camp.startTimeHhmm, camp.graceMinutes)
         val actor = _currentUser.value
 
-        val record = AttendanceEntity(
-            id = UUID.randomUUID().toString(),
-            campaignId = camp.id,
-            personId = person.id,
-            personNameSnapshot = person.fullName,
-            attendanceDate = today,
-            checkInTimeMillis = now,
-            status = status,
-            lateMinutes = lateMinutes,
-            method = method,
-            recordedByUserId = actor.id,
-            recordedByName = actor.fullName,
-            synced = false
+        attendanceDao.insertStrict(
+            AttendanceEntity(
+                id = UUID.randomUUID().toString(),
+                campaignId = camp.id,
+                personId = person.id,
+                personNameSnapshot = person.fullName,
+                attendanceDate = today,
+                checkInTimeMillis = now,
+                status = status,
+                lateMinutes = lateMinutes,
+                method = method,
+                recordedByUserId = actor.id,
+                recordedByName = actor.fullName,
+                synced = false
+            )
         )
-        attendanceDao.insertStrict(record)
-
-        // تحديث نقاط الالتزام XP
         val gainedXp = if (status == "ON_TIME") 15 else 8
         personDao.update(person.copy(xpPoints = person.xpPoints + gainedXp, synced = false, updatedAtMillis = now))
-
         val statusText = if (status == "ON_TIME") "في الموعد ✅ (+15 XP)" else "متأخر $lateMinutes دقيقة ⏱ (+8 XP)"
         _scanFeedback.value = ScanResultUi.Success("تم تسجيل ${person.fullName} — $statusText", status == "LATE", lateMinutes)
         SyncWorker.enqueueNow(getApplication())
@@ -193,6 +209,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         familyName: String,
         nationalId: String?,
         phone: String?,
+        email: String? = null,
         checkInImmediately: Boolean = true
     ) {
         if (firstName.isBlank()) {
@@ -211,6 +228,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                 familyName = familyName.trim(),
                 nationalId = nationalId?.trim()?.ifBlank { null },
                 phone = phone?.trim()?.ifBlank { null },
+                email = email?.trim()?.ifBlank { null },
                 isPlaceholder = false,
                 synced = false
             )
@@ -226,12 +244,76 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             _pendingUnknownQr.value = null
-            if (checkInImmediately) {
-                recordAttendance(person, method = "QR")
-            } else {
-                _toastMessage.value = "تمت إضافة ${person.fullName}"
-            }
+            if (checkInImmediately) recordAttendance(person, method = "QR")
+            else _toastMessage.value = "تمت إضافة ${person.fullName}"
             SyncWorker.enqueueNow(getApplication())
+        }
+    }
+
+    fun updatePersonDetails(
+        person: PersonEntity,
+        firstName: String,
+        fatherName: String,
+        familyName: String,
+        nationalId: String?,
+        phone: String?,
+        email: String?
+    ) {
+        if (firstName.isBlank()) {
+            _toastMessage.value = "الاسم الأول مطلوب"
+            return
+        }
+        viewModelScope.launch {
+            val updated = person.copy(
+                firstName = firstName.trim(),
+                fatherName = fatherName.trim(),
+                familyName = familyName.trim(),
+                nationalId = nationalId?.trim()?.ifBlank { null },
+                phone = phone?.trim()?.ifBlank { null },
+                email = email?.trim()?.ifBlank { null },
+                isPlaceholder = false,
+                synced = false,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+            personDao.update(updated)
+            if (_loggedInMember.value?.id == updated.id) {
+                _loggedInMember.value = updated
+            }
+            val actor = _currentUser.value
+            auditDao.insert(
+                AuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    campaignId = updated.campaignId,
+                    actorUserId = actor.id,
+                    actorName = actor.fullName,
+                    actionType = "EDIT_PERSON",
+                    description = "تعديل بيانات ${updated.fullName}"
+                )
+            )
+            _toastMessage.value = "تم حفظ تعديلات ${updated.fullName}"
+            SyncWorker.enqueueNow(getApplication())
+        }
+    }
+
+    fun linkMemberEmail(person: PersonEntity, email: String) {
+        updatePersonDetails(person, person.firstName, person.fatherName, person.familyName, person.nationalId, person.phone, email)
+    }
+
+    fun deletePerson(person: PersonEntity) {
+        viewModelScope.launch {
+            personDao.deleteById(person.id)
+            val actor = _currentUser.value
+            auditDao.insert(
+                AuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    campaignId = person.campaignId,
+                    actorUserId = actor.id,
+                    actorName = actor.fullName,
+                    actionType = "DELETE_PERSON",
+                    description = "حذف ملف ${person.fullName} (${person.qrCode})"
+                )
+            )
+            _toastMessage.value = "تم حذف ${person.fullName}"
         }
     }
 
@@ -239,36 +321,22 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val camp = campaignDao.getCampaign() ?: CampaignEntity()
             val batch = (1..count).map {
-                val code = QrGenerator.generateUniqueCode()
                 PersonEntity(
                     id = UUID.randomUUID().toString(),
                     campaignId = camp.id,
-                    qrCode = code,
+                    qrCode = QrGenerator.generateUniqueCode(),
                     firstName = "",
                     isPlaceholder = true,
                     synced = false
                 )
             }
             personDao.insertAllIgnore(batch)
-            val actor = _currentUser.value
-            auditDao.insert(
-                AuditLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    campaignId = camp.id,
-                    actorUserId = actor.id,
-                    actorName = actor.fullName,
-                    actionType = "GENERATE_BLANK_QR",
-                    description = "توليد $count بطاقة QR جاهزة للربط الميداني"
-                )
-            )
             _toastMessage.value = "تم توليد $count بطاقة QR جاهزة"
         }
     }
 
     fun manualCheckIn(person: PersonEntity) {
-        viewModelScope.launch {
-            recordAttendance(person, method = "MANUAL")
-        }
+        viewModelScope.launch { recordAttendance(person, method = "MANUAL") }
     }
 
     fun deleteAttendanceRecord(record: AttendanceEntity) {
@@ -289,48 +357,35 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateCampaignSettings(
-        name: String,
-        memberLabel: String,
-        startTimeHhmm: String,
-        graceMinutes: Int,
-        faceRecognitionEnabled: Boolean
-    ) {
+    fun updateCampaignSettings(name: String, memberLabel: String, startTimeHhmm: String, graceMinutes: Int, faceRecognitionEnabled: Boolean) {
         viewModelScope.launch {
             val current = campaignDao.getCampaign() ?: CampaignEntity()
-            val updated = current.copy(
-                name = name.trim().ifBlank { current.name },
-                memberLabel = memberLabel.trim().ifBlank { current.memberLabel },
-                startTimeHhmm = startTimeHhmm.trim().ifBlank { "08:00" },
-                graceMinutes = graceMinutes.coerceIn(0, 180),
-                faceRecognitionEnabled = faceRecognitionEnabled,
-                updatedAtMillis = System.currentTimeMillis()
-            )
-            campaignDao.upsert(updated)
-            val actor = _currentUser.value
-            auditDao.insert(
-                AuditLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    campaignId = updated.id,
-                    actorUserId = actor.id,
-                    actorName = actor.fullName,
-                    actionType = "UPDATE_SETTINGS",
-                    description = "تحديث إعدادات الحملة: ${updated.name} | المسمى: ${updated.memberLabel} | البداية: ${updated.startTimeHhmm}"
+            campaignDao.upsert(
+                current.copy(
+                    name = name.trim().ifBlank { current.name },
+                    memberLabel = memberLabel.trim().ifBlank { current.memberLabel },
+                    startTimeHhmm = startTimeHhmm.trim().ifBlank { "08:00" },
+                    graceMinutes = graceMinutes.coerceIn(0, 180),
+                    faceRecognitionEnabled = faceRecognitionEnabled,
+                    updatedAtMillis = System.currentTimeMillis()
                 )
             )
             _toastMessage.value = "تم حفظ الإعدادات بنجاح"
         }
     }
 
-    fun addSupervisor(fullName: String, canExport: Boolean) {
+    fun addSupervisor(fullName: String, phone: String?, canExport: Boolean) {
         if (fullName.isBlank()) return
         viewModelScope.launch {
             val camp = campaignDao.getCampaign() ?: CampaignEntity()
+            val code = QrGenerator.generateUniqueCode("SUP")
             val sup = UserEntity(
                 id = UUID.randomUUID().toString(),
                 campaignId = camp.id,
                 fullName = fullName.trim(),
                 role = "SUPERVISOR",
+                accessCode = code,
+                phone = phone?.trim()?.ifBlank { null },
                 canScanQr = true,
                 canAddPeople = true,
                 canExport = canExport,
@@ -345,10 +400,10 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                     actorUserId = actor.id,
                     actorName = actor.fullName,
                     actionType = "ADD_SUPERVISOR",
-                    description = "إضافة المشرف: ${sup.fullName}"
+                    description = "إضافة المشرف: ${sup.fullName} (رمز الدخول: $code)"
                 )
             )
-            _toastMessage.value = "تمت إضافة المشرف ${sup.fullName}"
+            _toastMessage.value = "تمت إضافة المشرف ${sup.fullName} — رمزه: $code"
         }
     }
 
@@ -357,55 +412,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val updated = user.copy(isActive = !user.isActive)
             userDao.upsert(updated)
-            val actor = _currentUser.value
-            auditDao.insert(
-                AuditLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    campaignId = user.campaignId,
-                    actorUserId = actor.id,
-                    actorName = actor.fullName,
-                    actionType = "TOGGLE_SUPERVISOR",
-                    description = if (updated.isActive) "تفعيل حساب ${user.fullName}" else "تعليق حساب ${user.fullName}"
-                )
-            )
         }
-    }
-
-    fun triggerCloudSync() {
-        SyncWorker.enqueueNow(getApplication())
-        _toastMessage.value = "جارٍ المزامنة مع السحابة..."
-    }
-
-    // --- حالة تسجيل الدخول المتعدد (مالك / مشرف / عضو) + ربط Gmail ---
-    private val _loggedInMember = MutableStateFlow<PersonEntity?>(null)
-    val loggedInMember: StateFlow<PersonEntity?> = _loggedInMember.asStateFlow()
-
-    private val _showGmailLinkScreen = MutableStateFlow(false)
-    val showGmailLinkScreen: StateFlow<Boolean> = _showGmailLinkScreen.asStateFlow()
-
-    private val _loginError = MutableStateFlow<String?>(null)
-    val loginError: StateFlow<String?> = _loginError.asStateFlow()
-
-    private val _pendingLoginScanRole = MutableStateFlow<String?>(null)
-    val pendingLoginScanRole: StateFlow<String?> = _pendingLoginScanRole.asStateFlow()
-
-    private val _oauthAccessToken = MutableStateFlow<String?>(null)
-
-    fun openGmailLinkScreen() {
-        _showGmailLinkScreen.value = true
-    }
-
-    fun closeGmailLinkScreen() {
-        _showGmailLinkScreen.value = false
-    }
-
-    fun startBadgeLoginScan(role: String) {
-        _pendingLoginScanRole.value = role
-        _loginError.value = null
-    }
-
-    fun cancelBadgeLoginScan() {
-        _pendingLoginScanRole.value = null
     }
 
     fun saveOwnerEmailAndSyncAll(email: String) {
@@ -416,19 +423,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             val current = campaignDao.getCampaign() ?: CampaignEntity()
-            val updated = current.copy(ownerEmail = clean, updatedAtMillis = System.currentTimeMillis())
-            campaignDao.upsert(updated)
-            val actor = _currentUser.value
-            auditDao.insert(
-                AuditLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    campaignId = updated.id,
-                    actorUserId = actor.id,
-                    actorName = actor.fullName,
-                    actionType = "LINK_GMAIL",
-                    description = "ربط حساب المالك بالبريد $clean وتفعيل رفع البيانات للسحابة"
-                )
-            )
+            campaignDao.upsert(current.copy(ownerEmail = clean, updatedAtMillis = System.currentTimeMillis()))
             _showGmailLinkScreen.value = false
             _isUnlocked.value = true
             SyncWorker.enqueueNow(getApplication())
@@ -437,15 +432,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun handleOAuthCallback(uriString: String) {
-        // يستخرج access_token من رابط العودة hader://auth/callback#access_token=...
-        val fragment = uriString.substringAfter("#", "")
-        val params = fragment.split("&").mapNotNull {
-            val kv = it.split("=")
-            if (kv.size == 2) kv[0] to kv[1] else null
-        }.toMap()
-        val token = params["access_token"]
-        if (!token.isNullOrBlank()) {
-            _oauthAccessToken.value = token
+        if (uriString.contains("access_token=")) {
             _showGmailLinkScreen.value = false
             _isUnlocked.value = true
             SyncWorker.enqueueNow(getApplication())
@@ -484,7 +471,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
     fun loginMemberByIdentifier(raw: String) {
         val query = raw.trim()
         if (query.isBlank()) {
-            _loginError.value = "أدخل رمز QR أو رقم الهوية أو الجوال"
+            _loginError.value = "أدخل رمز QR أو الهوية أو الجوال أو Gmail"
             return
         }
         viewModelScope.launch {
@@ -492,7 +479,8 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                 !it.isPlaceholder && (
                     it.qrCode.equals(query, ignoreCase = true) ||
                         it.nationalId == query ||
-                        it.phone == query
+                        it.phone == query ||
+                        it.email.equals(query, ignoreCase = true)
                     )
             }
             if (match != null) {
@@ -501,7 +489,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                 _pendingLoginScanRole.value = null
                 _isUnlocked.value = true
             } else {
-                _loginError.value = "لم يتم العثور على بيانات مطابقة لهذا الرمز أو رقم الهوية"
+                _loginError.value = "لم يتم العثور على بيانات مطابقة لهذا الرمز أو البيانات"
             }
         }
     }
@@ -510,7 +498,12 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         _loggedInMember.value = null
         _showGmailLinkScreen.value = false
         _pendingLoginScanRole.value = null
+        _enrollingFacePerson.value = null
         _isUnlocked.value = false
     }
 
+    fun triggerCloudSync() {
+        SyncWorker.enqueueNow(getApplication())
+        _toastMessage.value = "جارٍ المزامنة مع السحابة..."
+    }
 }

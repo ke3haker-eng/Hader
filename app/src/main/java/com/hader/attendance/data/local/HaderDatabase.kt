@@ -23,7 +23,7 @@ import com.hader.attendance.data.local.entity.UserEntity
         AttendanceEntity::class,
         AuditLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class HaderDatabase : RoomDatabase() {

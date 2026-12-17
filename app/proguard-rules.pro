@@ -1,0 +1,3 @@
+-keep class com.hader.attendance.data.local.entity.** { *; }
+-keep class com.hader.attendance.data.remote.** { *; }
+-keep class com.google.mlkit.** { *; }

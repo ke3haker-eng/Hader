@@ -33,12 +33,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,7 +73,8 @@ fun QrAndFaceScannerScreen(
     onDismissFeedback: () -> Unit,
     enrollOnlyMode: Boolean = false,
     enrollTargetName: String? = null,
-    onCancelEnroll: (() -> Unit)? = null
+    onCancelEnroll: (() -> Unit)? = null,
+    loginFaceOnly: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -81,17 +84,32 @@ fun QrAndFaceScannerScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var scanMode by remember(enrollOnlyMode) { mutableStateOf(if (enrollOnlyMode) "FACE" else "QR") }
-    var useFrontCamera by remember(enrollOnlyMode) { mutableStateOf(enrollOnlyMode) }
-    var lastScanTime by remember { mutableStateOf(0L) }
+    // BOTH = مسح QR والوجه معاً، QR = رمز فقط، FACE = وجه فقط
+    var scanMode by remember(enrollOnlyMode, loginFaceOnly, faceRecognitionEnabled) {
+        mutableStateOf(
+            when {
+                enrollOnlyMode || loginFaceOnly -> "FACE"
+                faceRecognitionEnabled -> "BOTH"
+                else -> "QR"
+            }
+        )
+    }
+    var useFrontCamera by remember(enrollOnlyMode, loginFaceOnly) {
+        mutableStateOf(enrollOnlyMode || loginFaceOnly)
+    }
+    var lastTriggerTime by remember { mutableStateOf(0L) }
+    var liveHint by remember { mutableStateOf("وجّه الكاميرا نحو الرمز أو الوجه") }
+    val capturedSamples = remember { mutableStateListOf<String>() }
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
 
     val executor = remember { Executors.newSingleThreadExecutor() }
     val barcodeScanner = remember { BarcodeScanning.getClient() }
     val faceDetector = remember {
         val opts = FaceDetectorOptions.Builder()
-            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+            .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
             .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+            .setMinFaceSize(0.2f)
             .build()
         FaceDetection.getClient(opts)
     }
@@ -114,7 +132,6 @@ fun QrAndFaceScannerScreen(
         }
     }
 
-    // إعادة ربط الكاميرا فورياً عند تغيير الوضع (QR / وجه) أو قلب الكاميرا (أمامية / خلفية)
     LaunchedEffect(previewViewRef, hasCameraPermission, scanMode, useFrontCamera) {
         val previewView = previewViewRef ?: return@LaunchedEffect
         if (!hasCameraPermission) return@LaunchedEffect
@@ -130,39 +147,73 @@ fun QrAndFaceScannerScreen(
                 .build()
 
             analysis.setAnalyzer(executor) { imageProxy ->
-                val now = System.currentTimeMillis()
                 val mediaImage = imageProxy.image
-                if (mediaImage != null && now - lastScanTime > 1500L) {
-                    val inputImage = InputImage.fromMediaImage(
-                        mediaImage,
-                        imageProxy.imageInfo.rotationDegrees
-                    )
-                    if (scanMode == "QR") {
-                        barcodeScanner.process(inputImage)
-                            .addOnSuccessListener { barcodes ->
-                                val raw = barcodes.firstOrNull()?.rawValue
-                                if (!raw.isNullOrBlank()) {
-                                    lastScanTime = System.currentTimeMillis()
-                                    onQrDetected(raw)
-                                }
-                            }
-                            .addOnCompleteListener { imageProxy.close() }
-                    } else {
-                        faceDetector.process(inputImage)
-                            .addOnSuccessListener { faces ->
-                                val face = faces.firstOrNull()
-                                if (face != null) {
-                                    val sig = FaceRecognitionHelper.buildGeometricSignature(face)
-                                    if (sig != null) {
-                                        lastScanTime = System.currentTimeMillis()
-                                        onFaceSignatureDetected(sig)
-                                    }
-                                }
-                            }
-                            .addOnCompleteListener { imageProxy.close() }
-                    }
-                } else {
+                val now = System.currentTimeMillis()
+                if (mediaImage == null || now - lastTriggerTime < 900L) {
                     imageProxy.close()
+                    return@setAnalyzer
+                }
+                val inputImage = InputImage.fromMediaImage(
+                    mediaImage,
+                    imageProxy.imageInfo.rotationDegrees
+                )
+                val checkQr = scanMode == "QR" || scanMode == "BOTH"
+                val checkFace = scanMode == "FACE" || scanMode == "BOTH"
+
+                var pending = (if (checkQr) 1 else 0) + (if (checkFace) 1 else 0)
+                fun doneOne() {
+                    pending--
+                    if (pending <= 0) imageProxy.close()
+                }
+
+                if (checkQr) {
+                    barcodeScanner.process(inputImage)
+                        .addOnSuccessListener { barcodes ->
+                            val raw = barcodes.firstOrNull()?.rawValue
+                            if (!raw.isNullOrBlank() && System.currentTimeMillis() - lastTriggerTime > 1600L) {
+                                lastTriggerTime = System.currentTimeMillis()
+                                capturedSamples.clear()
+                                liveHint = "تم التقاط QR!"
+                                onQrDetected(raw)
+                            }
+                        }
+                        .addOnCompleteListener { doneOne() }
+                }
+
+                if (checkFace) {
+                    faceDetector.process(inputImage)
+                        .addOnSuccessListener { faces ->
+                            val face = faces.firstOrNull()
+                            if (face == null) {
+                                if (scanMode == "FACE") {
+                                    liveHint = "ضع الوجه واضحاً داخل الدائرة"
+                                    capturedSamples.clear()
+                                }
+                            } else {
+                                val quality = FaceRecognitionHelper.evaluateAndExtract(
+                                    face,
+                                    inputImage.width,
+                                    inputImage.height
+                                )
+                                liveHint = quality.hintArabic
+                                if (quality.isReady && quality.signature != null) {
+                                    capturedSamples.add(quality.signature)
+                                    val needed = if (enrollOnlyMode) 3 else 2
+                                    liveHint = "جارٍ التحقق من الوجه (${capturedSamples.size}/$needed)..."
+                                    if (capturedSamples.size >= needed) {
+                                        val averaged = FaceRecognitionHelper.averageSignatures(capturedSamples.toList())
+                                        capturedSamples.clear()
+                                        if (averaged != null) {
+                                            lastTriggerTime = System.currentTimeMillis()
+                                            onFaceSignatureDetected(averaged)
+                                        }
+                                    }
+                                } else {
+                                    capturedSamples.clear()
+                                }
+                            }
+                        }
+                        .addOnCompleteListener { doneOne() }
                 }
             }
 
@@ -175,17 +226,18 @@ fun QrAndFaceScannerScreen(
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
             } catch (_: Exception) {
+                liveHint = "تعذّر تشغيل الكاميرا — اضغط زر التبديل"
             }
         }, ContextCompat.getMainExecutor(context))
     }
 
+    val neededSamples = if (enrollOnlyMode) 3 else 2
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (enrollOnlyMode) {
+        if (enrollOnlyMode || loginFaceOnly) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,16 +245,13 @@ fun QrAndFaceScannerScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "التقاط بصمة وجه: ${enrollTargetName ?: ""}",
+                        if (enrollOnlyMode) "التقاط بصمة وجه: ${enrollTargetName ?: ""}"
+                        else "تسجيل الدخول بالوجه",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = EmeraldDark
                     )
-                    Text(
-                        "وجّه الوجه داخل الإطار وفي إضاءة جيدة ليُحفظ تلقائياً",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF475569)
-                    )
+                    Text(liveHint, style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)
                 }
                 if (onCancelEnroll != null) {
                     Button(
@@ -211,61 +260,59 @@ fun QrAndFaceScannerScreen(
                     ) { Text("إلغاء") }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { (capturedSamples.size.toFloat() / neededSamples.toFloat()).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                color = EmeraldPrimary,
+                trackColor = EmeraldLight
+            )
             Spacer(Modifier.height(10.dp))
         } else {
             Text(
-                text = if (scanMode == "QR") "امسح رمز QR لتسجيل الحضور" else "التعرّف على الوجه (أوفلاين)",
+                text = when (scanMode) {
+                    "BOTH" -> "الماسح المدمج: QR + الوجه معاً"
+                    "FACE" -> "التعرّف على الوجه (أوفلاين)"
+                    else -> "امسح رمز QR لتسجيل الحضور"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = EmeraldDark
             )
             Spacer(Modifier.height(8.dp))
-
-            if (faceRecognitionEnabled) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (faceRecognitionEnabled) {
                     FilterChip(
-                        selected = scanMode == "QR",
-                        onClick = {
-                            scanMode = "QR"
-                            useFrontCamera = false
-                        },
-                        label = { Text("مسح QR") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = EmeraldLight,
-                            selectedLabelColor = EmeraldDark
-                        )
-                    )
-                    FilterChip(
-                        selected = scanMode == "FACE",
-                        onClick = {
-                            scanMode = "FACE"
-                            useFrontCamera = true
-                        },
-                        label = { Text("الوجه (أوفلاين)") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = EmeraldLight,
-                            selectedLabelColor = EmeraldDark
-                        )
+                        selected = scanMode == "BOTH",
+                        onClick = { scanMode = "BOTH"; capturedSamples.clear() },
+                        label = { Text("QR + وجه") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EmeraldLight, selectedLabelColor = EmeraldDark)
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                FilterChip(
+                    selected = scanMode == "QR",
+                    onClick = { scanMode = "QR"; useFrontCamera = false; capturedSamples.clear() },
+                    label = { Text("QR فقط") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EmeraldLight, selectedLabelColor = EmeraldDark)
+                )
+                if (faceRecognitionEnabled) {
+                    FilterChip(
+                        selected = scanMode == "FACE",
+                        onClick = { scanMode = "FACE"; useFrontCamera = true; capturedSamples.clear() },
+                        label = { Text("وجه فقط") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EmeraldLight, selectedLabelColor = EmeraldDark)
+                    )
+                }
             }
+            Spacer(Modifier.height(8.dp))
         }
 
         if (!hasCameraPermission) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("التطبيق يحتاج صلاحية الكاميرا لمسح رموز QR أو التعرّف على الوجه.")
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("التطبيق يحتاج صلاحية الكاميرا للمسح.")
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
-                        Text("منح صلاحية الكاميرا")
-                    }
+                    Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text("منح صلاحية الكاميرا") }
                 }
             }
         } else {
@@ -281,11 +328,15 @@ fun QrAndFaceScannerScreen(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        PreviewView(ctx).also { previewViewRef = it }
+                        PreviewView(ctx).apply {
+                            // COMPATIBLE يمنع الشاشة السوداء على أجهزة Xiaomi / MIUI
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            previewViewRef = this
+                        }
                     }
                 )
 
-                // زر قلب الكاميرا (أمامية / خلفية)
                 IconButton(
                     onClick = { useFrontCamera = !useFrontCamera },
                     modifier = Modifier
@@ -293,41 +344,34 @@ fun QrAndFaceScannerScreen(
                         .padding(12.dp)
                         .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
                 ) {
-                    Icon(
-                        Icons.Default.Cameraswitch,
-                        contentDescription = "تبديل الكاميرا",
-                        tint = Color.White
-                    )
+                    Icon(Icons.Default.Cameraswitch, contentDescription = "تبديل الكاميرا", tint = Color.White)
                 }
 
-                // إطار تصويب بصري
                 Box(
                     modifier = Modifier
-                        .size(if (scanMode == "FACE") 240.dp else 220.dp)
+                        .size(if (scanMode == "FACE") 245.dp else 225.dp)
                         .border(
                             2.5.dp,
-                            if (scanMode == "FACE") Color(0xFF34D399) else Color.White.copy(alpha = 0.9f),
-                            RoundedCornerShape(if (scanMode == "FACE") 120.dp else 18.dp)
+                            if (scanMode == "QR") Color.White.copy(alpha = 0.9f) else Color(0xFF34D399),
+                            RoundedCornerShape(if (scanMode == "FACE") 125.dp else 22.dp)
                         ),
                     contentAlignment = Alignment.BottomCenter
                 ) {
-                    if (scanMode == "FACE") {
-                        Row(
-                            modifier = Modifier
-                                .padding(bottom = 10.dp)
-                                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Face, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(16.dp))
-                            Text(" ضع الوجه داخل الدائرة", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        }
+                    Row(
+                        modifier = Modifier
+                            .padding(bottom = 10.dp)
+                            .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Face, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(16.dp))
+                        Text(" $liveHint", color = Color.White, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         scanFeedback?.let { fb ->
             val bgColor = when (fb) {
@@ -339,24 +383,13 @@ fun QrAndFaceScannerScreen(
             val msg = when (fb) {
                 is ScanResultUi.Success -> fb.message
                 is ScanResultUi.Duplicate -> fb.message
-                is ScanResultUi.UnknownQr -> "بطاقة غير مسجلة: ${fb.qrCode} — افتح نافذة التسجيل السريع"
+                is ScanResultUi.UnknownQr -> "بطاقة غير مسجلة: ${fb.qrCode}"
                 is ScanResultUi.Error -> fb.message
             }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = bgColor),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bgColor), shape = RoundedCornerShape(14.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(msg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    Button(
-                        onClick = onDismissFeedback,
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark)
-                    ) { Text("حسناً") }
+                    Button(onClick = onDismissFeedback, colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark)) { Text("حسناً") }
                 }
             }
         }

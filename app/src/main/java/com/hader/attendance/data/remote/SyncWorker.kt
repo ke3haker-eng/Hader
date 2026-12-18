@@ -23,6 +23,11 @@ class SyncWorker(
 
         val db = HaderDatabase.getInstance(applicationContext)
         return try {
+            // 1. Push (رفع المحلي إلى السحابة)
+            db.campaignDao().getCampaign()?.let { client.pushCampaign(it) }
+            val users = db.userDao().getAllUsers()
+            if (users.isNotEmpty()) client.pushUsers(users)
+
             val people = db.personDao().getUnsyncedPeople()
             if (people.isNotEmpty() && client.pushPeople(people)) {
                 db.personDao().markSynced(people.map { it.id })
@@ -37,6 +42,23 @@ class SyncWorker(
             if (logs.isNotEmpty() && client.pushAuditLogs(logs)) {
                 db.auditLogDao().markSynced(logs.map { it.id })
             }
+
+            // 2. Pull (سحب أحدث البيانات من السحابة لتعمل عدة أجهزة معاً)
+            val remoteUsers = client.pullUsers()
+            remoteUsers.forEach { db.userDao().upsert(it) }
+
+            val remotePeople = client.pullPeople()
+            remotePeople.forEach { remote ->
+                if (db.personDao().findById(remote.id) == null) {
+                    db.personDao().upsert(remote)
+                }
+            }
+
+            val remoteAtt = client.pullAttendance()
+            remoteAtt.forEach { rec ->
+                db.attendanceDao().insertIgnore(rec)
+            }
+
             Result.success()
         } catch (_: Exception) {
             Result.retry()

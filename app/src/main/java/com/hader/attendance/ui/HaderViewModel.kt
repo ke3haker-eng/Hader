@@ -150,13 +150,13 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
             var best: PersonEntity? = null
             var bestScore = 0f
             for (person in candidates) {
-                val score = FaceRecognitionHelper.cosineSimilarity(signature, person.faceSignature ?: "")
+                val score = FaceRecognitionHelper.matchScore(signature, person.faceSignature ?: "")
                 if (score > bestScore) {
                     bestScore = score
                     best = person
                 }
             }
-            if (best != null && bestScore >= 0.90f) {
+            if (best != null && bestScore >= 0.78f) {
                 recordAttendance(best, method = "FACE")
             } else {
                 _scanFeedback.value = ScanResultUi.Error("لم يتم التعرّف على الوجه بثقة كافية. جرّب مسح QR.")
@@ -506,4 +506,64 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         SyncWorker.enqueueNow(getApplication())
         _toastMessage.value = "جارٍ المزامنة مع السحابة..."
     }
+
+    fun setFaceRecognitionEnabledInstant(enabled: Boolean) {
+        viewModelScope.launch {
+            val current = campaignDao.getCampaign() ?: CampaignEntity()
+            campaignDao.upsert(current.copy(faceRecognitionEnabled = enabled, updatedAtMillis = System.currentTimeMillis()))
+            _toastMessage.value = if (enabled) "تم تفعيل التعرّف على الوجه مع QR معاً ✅" else "تم إيقاف التعرّف على الوجه"
+        }
+    }
+
+    fun loginMemberByFaceSignature(signature: String) {
+        viewModelScope.launch {
+            val candidates = personDao.getAllPeople().filter { !it.isPlaceholder && !it.faceSignature.isNullOrBlank() }
+            if (candidates.isEmpty()) {
+                _loginError.value = "لا توجد بصمات وجوه مسجلة بعد. اطلب من المشرف تسجيل وجهك من ملفك."
+                _pendingLoginScanRole.value = null
+                return@launch
+            }
+            var best: PersonEntity? = null
+            var bestScore = 0f
+            for (person in candidates) {
+                val score = FaceRecognitionHelper.matchScore(signature, person.faceSignature ?: "")
+                if (score > bestScore) {
+                    bestScore = score
+                    best = person
+                }
+            }
+            if (best != null && bestScore >= 0.78f) {
+                _loggedInMember.value = best
+                _loginError.value = null
+                _pendingLoginScanRole.value = null
+                _isUnlocked.value = true
+                _toastMessage.value = "أهلاً ${best.fullName}! تم الدخول بالوجه"
+            } else {
+                _loginError.value = "لم تتم مطابقة الوجه بثقة كافية — جرّب الإضاءة الواضحة أو رمز QR"
+                _pendingLoginScanRole.value = null
+            }
+        }
+    }
+
+    fun importBackupFromJson(imported: com.hader.attendance.util.ImportedBackupData) {
+        viewModelScope.launch {
+            imported.campaign?.let { campaignDao.upsert(it) }
+            imported.people.forEach { personDao.upsert(it) }
+            imported.attendance.forEach { attendanceDao.insertIgnore(it) }
+            _toastMessage.value = "تم استيراد ${imported.people.size} ملف و${imported.attendance.size} سجل حضور ✅"
+            SyncWorker.enqueueNow(getApplication())
+        }
+    }
+
+
+    fun updateSupervisorPermissions(user: UserEntity, canScan: Boolean, canAdd: Boolean, canExport: Boolean) {
+        if (user.role == "OWNER") return
+        viewModelScope.launch {
+            val updated = user.copy(canScanQr = canScan, canAddPeople = canAdd, canExport = canExport)
+            userDao.upsert(updated)
+            _toastMessage.value = "تم تحديث صلاحيات ${user.fullName}"
+            SyncWorker.enqueueNow(getApplication())
+        }
+    }
+
 }

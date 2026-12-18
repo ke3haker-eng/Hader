@@ -66,6 +66,9 @@ class SupabaseSyncClient(
                 put("campaign_id", u.campaignId)
                 put("full_name", u.fullName)
                 put("role", u.role)
+                put("access_code", u.accessCode)
+                put("phone", u.phone)
+                put("email", u.email)
                 put("can_scan_qr", u.canScanQr)
                 put("can_add_people", u.canAddPeople)
                 put("can_export", u.canExport)
@@ -88,6 +91,7 @@ class SupabaseSyncClient(
                 put("family_name", p.familyName)
                 put("national_id", p.nationalId)
                 put("phone", p.phone)
+                put("email", p.email)
                 put("face_embedding", p.faceSignature)
                 put("is_placeholder", p.isPlaceholder)
                 put("xp_points", p.xpPoints)
@@ -155,4 +159,119 @@ class SupabaseSyncClient(
             false
         }
     }
+
+    fun pullPeople(campaignId: String = "default-campaign"): List<PersonEntity> {
+        if (!isConfigured) return emptyList()
+        val raw = getJson("people?campaign_id=eq.$campaignId&select=*") ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<PersonEntity>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    PersonEntity(
+                        id = o.optString("id"),
+                        campaignId = o.optString("campaign_id", campaignId),
+                        qrCode = o.optString("qr_code"),
+                        firstName = o.optString("first_name"),
+                        fatherName = o.optString("father_name"),
+                        familyName = o.optString("family_name"),
+                        nationalId = o.optString("national_id").ifBlank { null },
+                        phone = o.optString("phone").ifBlank { null },
+                        email = o.optString("email").ifBlank { null },
+                        faceSignature = o.optString("face_embedding").ifBlank { null },
+                        isPlaceholder = o.optBoolean("is_placeholder", false),
+                        xpPoints = o.optInt("xp_points", 0),
+                        synced = true
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun pullUsers(campaignId: String = "default-campaign"): List<UserEntity> {
+        if (!isConfigured) return emptyList()
+        val raw = getJson("app_users?campaign_id=eq.$campaignId&select=*") ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<UserEntity>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    UserEntity(
+                        id = o.optString("id"),
+                        campaignId = o.optString("campaign_id", campaignId),
+                        fullName = o.optString("full_name"),
+                        role = o.optString("role", "SUPERVISOR"),
+                        accessCode = o.optString("access_code"),
+                        phone = o.optString("phone").ifBlank { null },
+                        email = o.optString("email").ifBlank { null },
+                        canScanQr = o.optBoolean("can_scan_qr", true),
+                        canAddPeople = o.optBoolean("can_add_people", true),
+                        canExport = o.optBoolean("can_export", false),
+                        isActive = o.optBoolean("is_active", true)
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun pullAttendance(campaignId: String = "default-campaign"): List<AttendanceEntity> {
+        if (!isConfigured) return emptyList()
+        val raw = getJson("attendance_records?campaign_id=eq.$campaignId&select=*") ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<AttendanceEntity>()
+            val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val checkInStr = o.optString("check_in_time").take(19)
+                val checkInMs = try { iso.parse(checkInStr)?.time ?: System.currentTimeMillis() } catch (_: Exception) { System.currentTimeMillis() }
+                list.add(
+                    AttendanceEntity(
+                        id = o.optString("id"),
+                        campaignId = o.optString("campaign_id", campaignId),
+                        personId = o.optString("person_id"),
+                        personNameSnapshot = o.optString("person_name_snapshot").ifBlank { "عضو" },
+                        attendanceDate = o.optString("attendance_date"),
+                        checkInTimeMillis = checkInMs,
+                        status = o.optString("status", "ON_TIME"),
+                        lateMinutes = o.optInt("late_minutes", 0),
+                        method = o.optString("method", "QR"),
+                        recordedByUserId = o.optString("recorded_by_user_id"),
+                        recordedByName = o.optString("recorded_by_name"),
+                        synced = true
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun getJson(pathAndQuery: String): String? {
+        return try {
+            val request = Request.Builder()
+                .url("$baseUrl/rest/v1/$pathAndQuery")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $anonKey")
+                .get()
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 }

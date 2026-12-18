@@ -8,23 +8,44 @@ import java.util.Locale
 
 object TimeAndGamification {
     fun todayDateString(nowMillis: Long = System.currentTimeMillis()): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        return sdf.format(Date(nowMillis))
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMillis))
     }
 
     fun formatTime(millis: Long): String {
-        val sdf = SimpleDateFormat("HH:mm:ss", Locale.US)
-        return sdf.format(Date(millis))
+        return SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(millis))
     }
 
     fun formatDateTime(millis: Long): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        return sdf.format(Date(millis))
+        return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(millis))
     }
 
     /**
-     * يحسب حالة الحضور (في الموعد / متأخر) وعدد دقائق التأخير
+     * يحوّل yyyy-MM-dd إلى اسم اليوم بالعربية (مثل: الخميس)
      */
+    fun arabicDayName(dateStr: String): String {
+        return try {
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateStr) ?: return ""
+            val cal = Calendar.getInstance().apply { time = date }
+            when (cal.get(Calendar.DAY_OF_WEEK)) {
+                Calendar.SATURDAY -> "السبت"
+                Calendar.SUNDAY -> "الأحد"
+                Calendar.MONDAY -> "الاثنين"
+                Calendar.TUESDAY -> "الثلاثاء"
+                Calendar.WEDNESDAY -> "الأربعاء"
+                Calendar.THURSDAY -> "الخميس"
+                Calendar.FRIDAY -> "الجمعة"
+                else -> ""
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun dateWithArabicDay(dateStr: String): String {
+        val day = arabicDayName(dateStr)
+        return if (day.isNotBlank()) "$day، $dateStr" else dateStr
+    }
+
     fun evaluateStatus(
         checkInMillis: Long,
         startTimeHhmm: String,
@@ -50,9 +71,6 @@ object TimeAndGamification {
         }
     }
 
-    /**
-     * يحسب سلسلة الأيام المتتالية (Streak) من سجل الحضور الفعلي
-     */
     fun computeStreakDays(records: List<AttendanceEntity>): Int {
         if (records.isEmpty()) return 0
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -71,10 +89,18 @@ object TimeAndGamification {
     }
 
     fun badgeForXp(xp: Int): String = when {
-        xp >= 500 -> "شارة التميز الذهبية"
-        xp >= 250 -> "شارة الالتزام الفضية"
-        xp >= 100 -> "شارة المواظبة البرونزية"
-        xp >= 10 -> "عضو نشط"
-        else -> "بداية الطريق"
+        xp >= 500 -> "شارة التميز الذهبية 🥇"
+        xp >= 250 -> "شارة الالتزام الفضية 🥈"
+        xp >= 100 -> "شارة المواظبة البرونزية 🥉"
+        xp >= 10 -> "عضو نشط ⭐"
+        else -> "بداية الطريق 🌱"
+    }
+
+    fun nextBadgeProgress(xp: Int): Pair<Float, String> = when {
+        xp < 10 -> (xp / 10f) to "الهدف القادم: عضو نشط (10 XP)"
+        xp < 100 -> ((xp - 10) / 90f) to "الهدف القادم: الشارة البرونزية (100 XP)"
+        xp < 250 -> ((xp - 100) / 150f) to "الهدف القادم: الشارة الفضية (250 XP)"
+        xp < 500 -> ((xp - 250) / 250f) to "الهدف القادم: الشارة الذهبية (500 XP)"
+        else -> 1f to "أنت في القمة الذهبية! 🏆"
     }
 }

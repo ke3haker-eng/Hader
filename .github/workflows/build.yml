@@ -84,6 +84,36 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Auto-Create & Keep Fixed Release Keystore (Private Repo)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/hader-release.jks
+            KS_PASS="$KEYSTORE_PASSWORD"
+            KS_ALIAS="$KEY_ALIAS"
+            KS_KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          else
+            KS_PASS="HaderFixedKey2026!"
+            KS_ALIAS="hader"
+            KS_KEY_PASS="HaderFixedKey2026!"
+            if [ ! -f "app/hader-release.jks" ]; then
+              keytool -genkey -v -keystore app/hader-release.jks \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -alias "$KS_ALIAS" \
+                -storepass "$KS_PASS" -keypass "$KS_KEY_PASS" \
+                -dname "CN=Hader, OU=App, O=Hader, C=PS"
+              echo "Created permanent app/hader-release.jks"
+            fi
+          fi
+          echo "KEYSTORE_FILE=hader-release.jks" >> local.properties
+          echo "KEYSTORE_PASSWORD=${KS_PASS}" >> local.properties
+          echo "KEY_ALIAS=${KS_ALIAS}" >> local.properties
+          echo "KEY_PASSWORD=${KS_KEY_PASS}" >> local.properties
+
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:

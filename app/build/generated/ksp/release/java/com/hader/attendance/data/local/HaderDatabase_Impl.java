@@ -50,18 +50,18 @@ public final class HaderDatabase_Impl extends HaderDatabase {
   @Override
   @NonNull
   protected SupportSQLiteOpenHelper createOpenHelper(@NonNull final DatabaseConfiguration config) {
-    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(3) {
+    final SupportSQLiteOpenHelper.Callback _openCallback = new RoomOpenHelper(config, new RoomOpenHelper.Delegate(5) {
       @Override
       public void createAllTables(@NonNull final SupportSQLiteDatabase db) {
-        db.execSQL("CREATE TABLE IF NOT EXISTS `campaigns` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `memberLabel` TEXT NOT NULL, `ownerEmail` TEXT, `startTimeHhmm` TEXT NOT NULL, `graceMinutes` INTEGER NOT NULL, `faceRecognitionEnabled` INTEGER NOT NULL, `requireBiometricOnStart` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
-        db.execSQL("CREATE TABLE IF NOT EXISTS `app_users` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `fullName` TEXT NOT NULL, `role` TEXT NOT NULL, `accessCode` TEXT NOT NULL, `phone` TEXT, `email` TEXT, `canScanQr` INTEGER NOT NULL, `canAddPeople` INTEGER NOT NULL, `canExport` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `linkedPersonId` TEXT, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `campaigns` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `memberLabel` TEXT NOT NULL, `ownerEmail` TEXT, `startTimeHhmm` TEXT NOT NULL, `endTimeHhmm` TEXT NOT NULL, `graceMinutes` INTEGER NOT NULL, `faceRecognitionEnabled` INTEGER NOT NULL, `requireBiometricOnStart` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS `app_users` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `fullName` TEXT NOT NULL, `role` TEXT NOT NULL, `accessCode` TEXT NOT NULL, `phone` TEXT, `email` TEXT, `canScanQr` INTEGER NOT NULL, `canAddPeople` INTEGER NOT NULL, `canExport` INTEGER NOT NULL, `canDeleteAttendance` INTEGER NOT NULL, `canEditSettings` INTEGER NOT NULL, `faceSignature` TEXT, `isActive` INTEGER NOT NULL, `linkedPersonId` TEXT, `createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS `people` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `qrCode` TEXT NOT NULL, `firstName` TEXT NOT NULL, `fatherName` TEXT NOT NULL, `familyName` TEXT NOT NULL, `nationalId` TEXT, `phone` TEXT, `email` TEXT, `faceSignature` TEXT, `isPlaceholder` INTEGER NOT NULL, `xpPoints` INTEGER NOT NULL, `synced` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_people_qrCode` ON `people` (`qrCode`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS `attendance_records` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `personId` TEXT NOT NULL, `personNameSnapshot` TEXT NOT NULL, `attendanceDate` TEXT NOT NULL, `checkInTimeMillis` INTEGER NOT NULL, `checkOutTimeMillis` INTEGER, `status` TEXT NOT NULL, `lateMinutes` INTEGER NOT NULL, `method` TEXT NOT NULL, `recordedByUserId` TEXT NOT NULL, `recordedByName` TEXT NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_attendance_records_personId_attendanceDate` ON `attendance_records` (`personId`, `attendanceDate`)");
         db.execSQL("CREATE TABLE IF NOT EXISTS `audit_logs` (`id` TEXT NOT NULL, `campaignId` TEXT NOT NULL, `actorUserId` TEXT NOT NULL, `actorName` TEXT NOT NULL, `actionType` TEXT NOT NULL, `description` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`id`))");
         db.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)");
-        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f62c977d7f2d94ce0f580f3763aa547a')");
+        db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bd9a662385fa93fb43d82668a62b1937')");
       }
 
       @Override
@@ -114,12 +114,13 @@ public final class HaderDatabase_Impl extends HaderDatabase {
       @NonNull
       public RoomOpenHelper.ValidationResult onValidateSchema(
           @NonNull final SupportSQLiteDatabase db) {
-        final HashMap<String, TableInfo.Column> _columnsCampaigns = new HashMap<String, TableInfo.Column>(9);
+        final HashMap<String, TableInfo.Column> _columnsCampaigns = new HashMap<String, TableInfo.Column>(10);
         _columnsCampaigns.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("name", new TableInfo.Column("name", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("memberLabel", new TableInfo.Column("memberLabel", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("ownerEmail", new TableInfo.Column("ownerEmail", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("startTimeHhmm", new TableInfo.Column("startTimeHhmm", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsCampaigns.put("endTimeHhmm", new TableInfo.Column("endTimeHhmm", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("graceMinutes", new TableInfo.Column("graceMinutes", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("faceRecognitionEnabled", new TableInfo.Column("faceRecognitionEnabled", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsCampaigns.put("requireBiometricOnStart", new TableInfo.Column("requireBiometricOnStart", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
@@ -133,7 +134,7 @@ public final class HaderDatabase_Impl extends HaderDatabase {
                   + " Expected:\n" + _infoCampaigns + "\n"
                   + " Found:\n" + _existingCampaigns);
         }
-        final HashMap<String, TableInfo.Column> _columnsAppUsers = new HashMap<String, TableInfo.Column>(13);
+        final HashMap<String, TableInfo.Column> _columnsAppUsers = new HashMap<String, TableInfo.Column>(16);
         _columnsAppUsers.put("id", new TableInfo.Column("id", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("campaignId", new TableInfo.Column("campaignId", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("fullName", new TableInfo.Column("fullName", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
@@ -144,6 +145,9 @@ public final class HaderDatabase_Impl extends HaderDatabase {
         _columnsAppUsers.put("canScanQr", new TableInfo.Column("canScanQr", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("canAddPeople", new TableInfo.Column("canAddPeople", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("canExport", new TableInfo.Column("canExport", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsAppUsers.put("canDeleteAttendance", new TableInfo.Column("canDeleteAttendance", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsAppUsers.put("canEditSettings", new TableInfo.Column("canEditSettings", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
+        _columnsAppUsers.put("faceSignature", new TableInfo.Column("faceSignature", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("isActive", new TableInfo.Column("isActive", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("linkedPersonId", new TableInfo.Column("linkedPersonId", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY));
         _columnsAppUsers.put("createdAtMillis", new TableInfo.Column("createdAtMillis", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY));
@@ -226,7 +230,7 @@ public final class HaderDatabase_Impl extends HaderDatabase {
         }
         return new RoomOpenHelper.ValidationResult(true, null);
       }
-    }, "f62c977d7f2d94ce0f580f3763aa547a", "4144fd9b158aceaa5f45112227d5c827");
+    }, "bd9a662385fa93fb43d82668a62b1937", "6e9963a05248bf56c832003f4514ac49");
     final SupportSQLiteOpenHelper.Configuration _sqliteConfig = SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(_openCallback).build();
     final SupportSQLiteOpenHelper _helper = config.sqliteOpenHelperFactory.create(_sqliteConfig);
     return _helper;

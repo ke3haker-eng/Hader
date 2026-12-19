@@ -94,7 +94,7 @@ object ExportManager {
             isFakeBoldText = true
             isAntiAlias = true
         }
-        canvas.drawText("حاضر — ${campaign.name}", 200f, 55f, titlePaint)
+        canvas.drawText(campaign.name, 200f, 55f, titlePaint)
 
         val subPaint = Paint().apply {
             color = Color.parseColor("#A7F3D0")
@@ -146,7 +146,7 @@ object ExportManager {
     ): File {
         val root = JSONObject().apply {
             put("app", "حاضر (Hader)")
-            put("version", "1.3.0")
+            put("version", "1.8.3")
             put("exported_at", System.currentTimeMillis())
             put("campaign", JSONObject().apply {
                 put("id", campaign.id)
@@ -305,7 +305,8 @@ object ExportManager {
         }
         val cardHeaderPaint = Paint().apply {
             color = Color.WHITE
-            textSize = 10.5f
+            style = Paint.Style.FILL
+            textSize = 11f
             textAlign = Paint.Align.CENTER
             isFakeBoldText = true
             isAntiAlias = true
@@ -338,7 +339,7 @@ object ExportManager {
             val canvas = page.canvas
 
             canvas.drawText(
-                "حاضر — ${campaign.name} | بطاقات ${campaign.memberLabel} (صفحة ${pageIdx + 1} من $totalPages)",
+                "${campaign.name} | بطاقات ${campaign.memberLabel} (صفحة ${pageIdx + 1} من $totalPages)",
                 pageWidth / 2f,
                 34f,
                 pageTitlePaint
@@ -358,7 +359,7 @@ object ExportManager {
                 canvas.drawRect(left, top, right, top + 24f, headerBarPaint)
                 canvas.drawRect(left, top, right, bottom, borderPaint)
 
-                canvas.drawText("حاضر — ${campaign.name}", cx, top + 16f, cardHeaderPaint)
+                canvas.drawText(campaign.name, cx, top + 16f, cardHeaderPaint)
 
                 val qrSize = 104
                 val qrBmp = QrGenerator.createQrBitmap(person.qrCode, qrSize)
@@ -417,7 +418,7 @@ object ExportManager {
             val c = page.canvas
 
             c.drawRect(0f, 0f, pageWidth.toFloat(), 60f, headerBg)
-            c.drawText("تقرير حضور حاضر — ${campaign.name} (صفحة ${p + 1}/$pages)", pageWidth / 2f, 38f, titlePaint)
+            c.drawText("تقرير حضور ${campaign.name} (صفحة ${p + 1}/$pages)", pageWidth / 2f, 38f, titlePaint)
             c.drawText("الإجمالي: ${records.size}  |  في الموعد: $onTimeTotal  |  متأخر: $lateTotal", pageWidth / 2f, 84f, summaryPaint)
 
             var y = 112f

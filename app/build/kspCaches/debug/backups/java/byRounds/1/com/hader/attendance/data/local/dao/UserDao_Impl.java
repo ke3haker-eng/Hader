@@ -42,7 +42,7 @@ public final class UserDao_Impl implements UserDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT OR REPLACE INTO `app_users` (`id`,`campaignId`,`fullName`,`role`,`accessCode`,`phone`,`email`,`canScanQr`,`canAddPeople`,`canExport`,`isActive`,`linkedPersonId`,`createdAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        return "INSERT OR REPLACE INTO `app_users` (`id`,`campaignId`,`fullName`,`role`,`accessCode`,`phone`,`email`,`canScanQr`,`canAddPeople`,`canExport`,`canDeleteAttendance`,`canEditSettings`,`faceSignature`,`isActive`,`linkedPersonId`,`createdAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -69,14 +69,23 @@ public final class UserDao_Impl implements UserDao {
         statement.bindLong(9, _tmp_1);
         final int _tmp_2 = entity.getCanExport() ? 1 : 0;
         statement.bindLong(10, _tmp_2);
-        final int _tmp_3 = entity.isActive() ? 1 : 0;
+        final int _tmp_3 = entity.getCanDeleteAttendance() ? 1 : 0;
         statement.bindLong(11, _tmp_3);
-        if (entity.getLinkedPersonId() == null) {
-          statement.bindNull(12);
+        final int _tmp_4 = entity.getCanEditSettings() ? 1 : 0;
+        statement.bindLong(12, _tmp_4);
+        if (entity.getFaceSignature() == null) {
+          statement.bindNull(13);
         } else {
-          statement.bindString(12, entity.getLinkedPersonId());
+          statement.bindString(13, entity.getFaceSignature());
         }
-        statement.bindLong(13, entity.getCreatedAtMillis());
+        final int _tmp_5 = entity.isActive() ? 1 : 0;
+        statement.bindLong(14, _tmp_5);
+        if (entity.getLinkedPersonId() == null) {
+          statement.bindNull(15);
+        } else {
+          statement.bindString(15, entity.getLinkedPersonId());
+        }
+        statement.bindLong(16, entity.getCreatedAtMillis());
       }
     };
     this.__preparedStmtOfDeleteSupervisor = new SharedSQLiteStatement(__db) {
@@ -152,6 +161,9 @@ public final class UserDao_Impl implements UserDao {
           final int _cursorIndexOfCanScanQr = CursorUtil.getColumnIndexOrThrow(_cursor, "canScanQr");
           final int _cursorIndexOfCanAddPeople = CursorUtil.getColumnIndexOrThrow(_cursor, "canAddPeople");
           final int _cursorIndexOfCanExport = CursorUtil.getColumnIndexOrThrow(_cursor, "canExport");
+          final int _cursorIndexOfCanDeleteAttendance = CursorUtil.getColumnIndexOrThrow(_cursor, "canDeleteAttendance");
+          final int _cursorIndexOfCanEditSettings = CursorUtil.getColumnIndexOrThrow(_cursor, "canEditSettings");
+          final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsActive = CursorUtil.getColumnIndexOrThrow(_cursor, "isActive");
           final int _cursorIndexOfLinkedPersonId = CursorUtil.getColumnIndexOrThrow(_cursor, "linkedPersonId");
           final int _cursorIndexOfCreatedAtMillis = CursorUtil.getColumnIndexOrThrow(_cursor, "createdAtMillis");
@@ -192,10 +204,24 @@ public final class UserDao_Impl implements UserDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfCanExport);
             _tmpCanExport = _tmp_2 != 0;
-            final boolean _tmpIsActive;
+            final boolean _tmpCanDeleteAttendance;
             final int _tmp_3;
-            _tmp_3 = _cursor.getInt(_cursorIndexOfIsActive);
-            _tmpIsActive = _tmp_3 != 0;
+            _tmp_3 = _cursor.getInt(_cursorIndexOfCanDeleteAttendance);
+            _tmpCanDeleteAttendance = _tmp_3 != 0;
+            final boolean _tmpCanEditSettings;
+            final int _tmp_4;
+            _tmp_4 = _cursor.getInt(_cursorIndexOfCanEditSettings);
+            _tmpCanEditSettings = _tmp_4 != 0;
+            final String _tmpFaceSignature;
+            if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
+              _tmpFaceSignature = null;
+            } else {
+              _tmpFaceSignature = _cursor.getString(_cursorIndexOfFaceSignature);
+            }
+            final boolean _tmpIsActive;
+            final int _tmp_5;
+            _tmp_5 = _cursor.getInt(_cursorIndexOfIsActive);
+            _tmpIsActive = _tmp_5 != 0;
             final String _tmpLinkedPersonId;
             if (_cursor.isNull(_cursorIndexOfLinkedPersonId)) {
               _tmpLinkedPersonId = null;
@@ -204,7 +230,7 @@ public final class UserDao_Impl implements UserDao {
             }
             final long _tmpCreatedAtMillis;
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
-            _item = new UserEntity(_tmpId,_tmpCampaignId,_tmpFullName,_tmpRole,_tmpAccessCode,_tmpPhone,_tmpEmail,_tmpCanScanQr,_tmpCanAddPeople,_tmpCanExport,_tmpIsActive,_tmpLinkedPersonId,_tmpCreatedAtMillis);
+            _item = new UserEntity(_tmpId,_tmpCampaignId,_tmpFullName,_tmpRole,_tmpAccessCode,_tmpPhone,_tmpEmail,_tmpCanScanQr,_tmpCanAddPeople,_tmpCanExport,_tmpCanDeleteAttendance,_tmpCanEditSettings,_tmpFaceSignature,_tmpIsActive,_tmpLinkedPersonId,_tmpCreatedAtMillis);
             _result.add(_item);
           }
           return _result;
@@ -241,6 +267,9 @@ public final class UserDao_Impl implements UserDao {
           final int _cursorIndexOfCanScanQr = CursorUtil.getColumnIndexOrThrow(_cursor, "canScanQr");
           final int _cursorIndexOfCanAddPeople = CursorUtil.getColumnIndexOrThrow(_cursor, "canAddPeople");
           final int _cursorIndexOfCanExport = CursorUtil.getColumnIndexOrThrow(_cursor, "canExport");
+          final int _cursorIndexOfCanDeleteAttendance = CursorUtil.getColumnIndexOrThrow(_cursor, "canDeleteAttendance");
+          final int _cursorIndexOfCanEditSettings = CursorUtil.getColumnIndexOrThrow(_cursor, "canEditSettings");
+          final int _cursorIndexOfFaceSignature = CursorUtil.getColumnIndexOrThrow(_cursor, "faceSignature");
           final int _cursorIndexOfIsActive = CursorUtil.getColumnIndexOrThrow(_cursor, "isActive");
           final int _cursorIndexOfLinkedPersonId = CursorUtil.getColumnIndexOrThrow(_cursor, "linkedPersonId");
           final int _cursorIndexOfCreatedAtMillis = CursorUtil.getColumnIndexOrThrow(_cursor, "createdAtMillis");
@@ -281,10 +310,24 @@ public final class UserDao_Impl implements UserDao {
             final int _tmp_2;
             _tmp_2 = _cursor.getInt(_cursorIndexOfCanExport);
             _tmpCanExport = _tmp_2 != 0;
-            final boolean _tmpIsActive;
+            final boolean _tmpCanDeleteAttendance;
             final int _tmp_3;
-            _tmp_3 = _cursor.getInt(_cursorIndexOfIsActive);
-            _tmpIsActive = _tmp_3 != 0;
+            _tmp_3 = _cursor.getInt(_cursorIndexOfCanDeleteAttendance);
+            _tmpCanDeleteAttendance = _tmp_3 != 0;
+            final boolean _tmpCanEditSettings;
+            final int _tmp_4;
+            _tmp_4 = _cursor.getInt(_cursorIndexOfCanEditSettings);
+            _tmpCanEditSettings = _tmp_4 != 0;
+            final String _tmpFaceSignature;
+            if (_cursor.isNull(_cursorIndexOfFaceSignature)) {
+              _tmpFaceSignature = null;
+            } else {
+              _tmpFaceSignature = _cursor.getString(_cursorIndexOfFaceSignature);
+            }
+            final boolean _tmpIsActive;
+            final int _tmp_5;
+            _tmp_5 = _cursor.getInt(_cursorIndexOfIsActive);
+            _tmpIsActive = _tmp_5 != 0;
             final String _tmpLinkedPersonId;
             if (_cursor.isNull(_cursorIndexOfLinkedPersonId)) {
               _tmpLinkedPersonId = null;
@@ -293,7 +336,7 @@ public final class UserDao_Impl implements UserDao {
             }
             final long _tmpCreatedAtMillis;
             _tmpCreatedAtMillis = _cursor.getLong(_cursorIndexOfCreatedAtMillis);
-            _item = new UserEntity(_tmpId,_tmpCampaignId,_tmpFullName,_tmpRole,_tmpAccessCode,_tmpPhone,_tmpEmail,_tmpCanScanQr,_tmpCanAddPeople,_tmpCanExport,_tmpIsActive,_tmpLinkedPersonId,_tmpCreatedAtMillis);
+            _item = new UserEntity(_tmpId,_tmpCampaignId,_tmpFullName,_tmpRole,_tmpAccessCode,_tmpPhone,_tmpEmail,_tmpCanScanQr,_tmpCanAddPeople,_tmpCanExport,_tmpCanDeleteAttendance,_tmpCanEditSettings,_tmpFaceSignature,_tmpIsActive,_tmpLinkedPersonId,_tmpCreatedAtMillis);
             _result.add(_item);
           }
           return _result;

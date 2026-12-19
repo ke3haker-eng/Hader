@@ -15,6 +15,7 @@ data class CampaignEntity(
     val memberLabel: String = "مشاركون",
     val ownerEmail: String? = null,
     val startTimeHhmm: String = "08:00",
+    val endTimeHhmm: String = "09:00",
     val graceMinutes: Int = 10,
     val faceRecognitionEnabled: Boolean = false,
     val requireBiometricOnStart: Boolean = true,
@@ -33,6 +34,9 @@ data class UserEntity(
     val canScanQr: Boolean = true,
     val canAddPeople: Boolean = true,
     val canExport: Boolean = false,
+    val canDeleteAttendance: Boolean = false,
+    val canEditSettings: Boolean = false,
+    val faceSignature: String? = null,
     val isActive: Boolean = true,
     val linkedPersonId: String? = null,
     val createdAtMillis: Long = System.currentTimeMillis()

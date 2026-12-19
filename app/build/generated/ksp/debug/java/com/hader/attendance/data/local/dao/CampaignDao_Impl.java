@@ -39,7 +39,7 @@ public final class CampaignDao_Impl implements CampaignDao {
       @Override
       @NonNull
       protected String createQuery() {
-        return "INSERT OR REPLACE INTO `campaigns` (`id`,`name`,`memberLabel`,`ownerEmail`,`startTimeHhmm`,`graceMinutes`,`faceRecognitionEnabled`,`requireBiometricOnStart`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?)";
+        return "INSERT OR REPLACE INTO `campaigns` (`id`,`name`,`memberLabel`,`ownerEmail`,`startTimeHhmm`,`endTimeHhmm`,`graceMinutes`,`faceRecognitionEnabled`,`requireBiometricOnStart`,`updatedAtMillis`) VALUES (?,?,?,?,?,?,?,?,?,?)";
       }
 
       @Override
@@ -54,12 +54,13 @@ public final class CampaignDao_Impl implements CampaignDao {
           statement.bindString(4, entity.getOwnerEmail());
         }
         statement.bindString(5, entity.getStartTimeHhmm());
-        statement.bindLong(6, entity.getGraceMinutes());
+        statement.bindString(6, entity.getEndTimeHhmm());
+        statement.bindLong(7, entity.getGraceMinutes());
         final int _tmp = entity.getFaceRecognitionEnabled() ? 1 : 0;
-        statement.bindLong(7, _tmp);
+        statement.bindLong(8, _tmp);
         final int _tmp_1 = entity.getRequireBiometricOnStart() ? 1 : 0;
-        statement.bindLong(8, _tmp_1);
-        statement.bindLong(9, entity.getUpdatedAtMillis());
+        statement.bindLong(9, _tmp_1);
+        statement.bindLong(10, entity.getUpdatedAtMillis());
       }
     };
   }
@@ -98,6 +99,7 @@ public final class CampaignDao_Impl implements CampaignDao {
           final int _cursorIndexOfMemberLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "memberLabel");
           final int _cursorIndexOfOwnerEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "ownerEmail");
           final int _cursorIndexOfStartTimeHhmm = CursorUtil.getColumnIndexOrThrow(_cursor, "startTimeHhmm");
+          final int _cursorIndexOfEndTimeHhmm = CursorUtil.getColumnIndexOrThrow(_cursor, "endTimeHhmm");
           final int _cursorIndexOfGraceMinutes = CursorUtil.getColumnIndexOrThrow(_cursor, "graceMinutes");
           final int _cursorIndexOfFaceRecognitionEnabled = CursorUtil.getColumnIndexOrThrow(_cursor, "faceRecognitionEnabled");
           final int _cursorIndexOfRequireBiometricOnStart = CursorUtil.getColumnIndexOrThrow(_cursor, "requireBiometricOnStart");
@@ -118,6 +120,8 @@ public final class CampaignDao_Impl implements CampaignDao {
             }
             final String _tmpStartTimeHhmm;
             _tmpStartTimeHhmm = _cursor.getString(_cursorIndexOfStartTimeHhmm);
+            final String _tmpEndTimeHhmm;
+            _tmpEndTimeHhmm = _cursor.getString(_cursorIndexOfEndTimeHhmm);
             final int _tmpGraceMinutes;
             _tmpGraceMinutes = _cursor.getInt(_cursorIndexOfGraceMinutes);
             final boolean _tmpFaceRecognitionEnabled;
@@ -130,7 +134,7 @@ public final class CampaignDao_Impl implements CampaignDao {
             _tmpRequireBiometricOnStart = _tmp_1 != 0;
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _result = new CampaignEntity(_tmpId,_tmpName,_tmpMemberLabel,_tmpOwnerEmail,_tmpStartTimeHhmm,_tmpGraceMinutes,_tmpFaceRecognitionEnabled,_tmpRequireBiometricOnStart,_tmpUpdatedAtMillis);
+            _result = new CampaignEntity(_tmpId,_tmpName,_tmpMemberLabel,_tmpOwnerEmail,_tmpStartTimeHhmm,_tmpEndTimeHhmm,_tmpGraceMinutes,_tmpFaceRecognitionEnabled,_tmpRequireBiometricOnStart,_tmpUpdatedAtMillis);
           } else {
             _result = null;
           }
@@ -163,6 +167,7 @@ public final class CampaignDao_Impl implements CampaignDao {
           final int _cursorIndexOfMemberLabel = CursorUtil.getColumnIndexOrThrow(_cursor, "memberLabel");
           final int _cursorIndexOfOwnerEmail = CursorUtil.getColumnIndexOrThrow(_cursor, "ownerEmail");
           final int _cursorIndexOfStartTimeHhmm = CursorUtil.getColumnIndexOrThrow(_cursor, "startTimeHhmm");
+          final int _cursorIndexOfEndTimeHhmm = CursorUtil.getColumnIndexOrThrow(_cursor, "endTimeHhmm");
           final int _cursorIndexOfGraceMinutes = CursorUtil.getColumnIndexOrThrow(_cursor, "graceMinutes");
           final int _cursorIndexOfFaceRecognitionEnabled = CursorUtil.getColumnIndexOrThrow(_cursor, "faceRecognitionEnabled");
           final int _cursorIndexOfRequireBiometricOnStart = CursorUtil.getColumnIndexOrThrow(_cursor, "requireBiometricOnStart");
@@ -183,6 +188,8 @@ public final class CampaignDao_Impl implements CampaignDao {
             }
             final String _tmpStartTimeHhmm;
             _tmpStartTimeHhmm = _cursor.getString(_cursorIndexOfStartTimeHhmm);
+            final String _tmpEndTimeHhmm;
+            _tmpEndTimeHhmm = _cursor.getString(_cursorIndexOfEndTimeHhmm);
             final int _tmpGraceMinutes;
             _tmpGraceMinutes = _cursor.getInt(_cursorIndexOfGraceMinutes);
             final boolean _tmpFaceRecognitionEnabled;
@@ -195,7 +202,7 @@ public final class CampaignDao_Impl implements CampaignDao {
             _tmpRequireBiometricOnStart = _tmp_1 != 0;
             final long _tmpUpdatedAtMillis;
             _tmpUpdatedAtMillis = _cursor.getLong(_cursorIndexOfUpdatedAtMillis);
-            _result = new CampaignEntity(_tmpId,_tmpName,_tmpMemberLabel,_tmpOwnerEmail,_tmpStartTimeHhmm,_tmpGraceMinutes,_tmpFaceRecognitionEnabled,_tmpRequireBiometricOnStart,_tmpUpdatedAtMillis);
+            _result = new CampaignEntity(_tmpId,_tmpName,_tmpMemberLabel,_tmpOwnerEmail,_tmpStartTimeHhmm,_tmpEndTimeHhmm,_tmpGraceMinutes,_tmpFaceRecognitionEnabled,_tmpRequireBiometricOnStart,_tmpUpdatedAtMillis);
           } else {
             _result = null;
           }

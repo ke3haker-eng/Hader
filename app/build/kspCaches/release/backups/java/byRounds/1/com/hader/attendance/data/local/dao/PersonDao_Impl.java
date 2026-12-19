@@ -646,7 +646,7 @@ public final class PersonDao_Impl implements PersonDao {
 
   @Override
   public Object getUnsyncedPeople(final Continuation<? super List<PersonEntity>> $completion) {
-    final String _sql = "SELECT * FROM people WHERE synced = 0 AND isPlaceholder = 0";
+    final String _sql = "SELECT * FROM people WHERE synced = 0";
     final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 0);
     final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
     return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<List<PersonEntity>>() {

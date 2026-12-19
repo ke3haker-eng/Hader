@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 49,
-      "versionName": "1.4.1",
+      "versionCode": 50,
+      "versionName": "1.9.9",
       "outputFile": "resources-debug.ap_"
     }
   ],

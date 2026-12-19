@@ -26,6 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AlternateEmail
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -41,6 +46,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -175,16 +181,14 @@ fun UnifiedLoginScreen(
                         OutlinedButton(onClick = onOpenGmailLink, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.CloudUpload, null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (campaign.ownerEmail.isNullOrBlank()) "ربط حساب Gmail والرفع للسحابة" else "مربوط: ${campaign.ownerEmail}")
+                            Text(if (campaign.ownerEmail.isNullOrBlank()) "ربط حساب Gmail والرفع للسحابة" else "الدخول بحساب Gmail المربوط")
                         }
-                        TextButton(onClick = onOwnerLocalStart) {
-                            Text("البدء محلياً بدون حساب")
-                        }
+
                     }
 
                     "SUPERVISOR" -> {
                         Text("دخول المشرفين بالرمز أو الباركود", fontWeight = FontWeight.Bold, color = EmeraldDark)
-                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text("الرمز (SUP-...) أو الجوال أو الاسم") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text("الرمز (SUP-...) أو Gmail") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Button(onClick = { onSupervisorLogin(identifier) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                             Text("دخول كمشرف", fontWeight = FontWeight.Bold)
                         }
@@ -197,7 +201,7 @@ fun UnifiedLoginScreen(
 
                     else -> {
                         Text("بوابة ${campaign.memberLabel}", fontWeight = FontWeight.Bold, color = EmeraldDark)
-                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text("رمز QR أو الهوية أو الجوال أو Gmail") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text("الرمز (HDR-...) أو Gmail") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Button(onClick = { onMemberLogin(identifier) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
                             Text("عرض بياناتي وحضوري", fontWeight = FontWeight.Bold)
                         }
@@ -207,11 +211,7 @@ fun UnifiedLoginScreen(
                                 Spacer(Modifier.width(4.dp))
                                 Text("مسح QR")
                             }
-                            OutlinedButton(onClick = { onScanBadgeForLogin("MEMBER_FACE") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Default.Face, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("بالوجه")
-                            }
+
                         }
                     }
                 }
@@ -233,7 +233,7 @@ fun OwnerGmailLinkScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var email by remember(campaign.ownerEmail) { mutableStateOf(campaign.ownerEmail ?: "") }
+    var email by remember { mutableStateOf("") }
     val syncClient = remember { SupabaseSyncClient() }
     val oauthUrl = remember { syncClient.buildGoogleOAuthUrl() }
     val pickGmail = rememberGoogleAccountPicker { picked ->
@@ -281,6 +281,7 @@ fun MemberPortalScreen(
     person: PersonEntity,
     records: List<AttendanceEntity>,
     onLinkMemberEmail: (String) -> Unit,
+    onEnrollFace: () -> Unit,
     onLogout: () -> Unit
 ) {
     val qrBitmap: Bitmap = remember(person.qrCode) { QrGenerator.createQrBitmap(person.qrCode, 400) }
@@ -363,7 +364,20 @@ fun MemberPortalScreen(
                     Spacer(Modifier.height(12.dp))
                     Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR", modifier = Modifier.size(190.dp))
                     Spacer(Modifier.height(6.dp))
-                    Text("رمزك الشخصي: ${person.qrCode}", fontWeight = FontWeight.Bold)
+                    val mpCtx = LocalContext.current
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("رمزك الشخصي: ${person.qrCode}", fontWeight = FontWeight.Bold)
+                        IconButton(
+                            onClick = {
+                                val cm = mpCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Hader QR", person.qrCode))
+                                Toast.makeText(mpCtx, "تم نسخ رمزك: ${person.qrCode}", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "نسخ الرمز", tint = EmeraldPrimary, modifier = Modifier.size(18.dp))
+                        }
+                    }
                     if (!person.faceSignature.isNullOrBlank()) {
                         Text("بصمة الوجه مفعّلة للدخول السريع ✅", color = Color(0xFF059669), style = MaterialTheme.typography.labelSmall)
                     }
@@ -377,6 +391,21 @@ fun MemberPortalScreen(
                         Icon(Icons.Default.AlternateEmail, null)
                         Spacer(Modifier.width(8.dp))
                         Text(if (person.email.isNullOrBlank()) "ربط حساب Gmail من جوالي" else "حسابك المربوط: ${person.email}")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onEnrollFace,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Face, null, tint = EmeraldDark)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (person.faceSignature.isNullOrBlank()) "تسجيل بصمة الوجه الخاصة بي"
+                            else "تغيير / تحديث بصمة الوجه الخاصة بي",
+                            color = EmeraldDark,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

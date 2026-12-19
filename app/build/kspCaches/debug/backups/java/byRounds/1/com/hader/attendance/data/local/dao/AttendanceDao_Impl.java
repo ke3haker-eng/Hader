@@ -457,6 +457,80 @@ public final class AttendanceDao_Impl implements AttendanceDao {
   }
 
   @Override
+  public Object getRecordsForPerson(final String personId,
+      final Continuation<? super List<AttendanceEntity>> $completion) {
+    final String _sql = "SELECT * FROM attendance_records WHERE personId = ?";
+    final RoomSQLiteQuery _statement = RoomSQLiteQuery.acquire(_sql, 1);
+    int _argIndex = 1;
+    _statement.bindString(_argIndex, personId);
+    final CancellationSignal _cancellationSignal = DBUtil.createCancellationSignal();
+    return CoroutinesRoom.execute(__db, false, _cancellationSignal, new Callable<List<AttendanceEntity>>() {
+      @Override
+      @NonNull
+      public List<AttendanceEntity> call() throws Exception {
+        final Cursor _cursor = DBUtil.query(__db, _statement, false, null);
+        try {
+          final int _cursorIndexOfId = CursorUtil.getColumnIndexOrThrow(_cursor, "id");
+          final int _cursorIndexOfCampaignId = CursorUtil.getColumnIndexOrThrow(_cursor, "campaignId");
+          final int _cursorIndexOfPersonId = CursorUtil.getColumnIndexOrThrow(_cursor, "personId");
+          final int _cursorIndexOfPersonNameSnapshot = CursorUtil.getColumnIndexOrThrow(_cursor, "personNameSnapshot");
+          final int _cursorIndexOfAttendanceDate = CursorUtil.getColumnIndexOrThrow(_cursor, "attendanceDate");
+          final int _cursorIndexOfCheckInTimeMillis = CursorUtil.getColumnIndexOrThrow(_cursor, "checkInTimeMillis");
+          final int _cursorIndexOfCheckOutTimeMillis = CursorUtil.getColumnIndexOrThrow(_cursor, "checkOutTimeMillis");
+          final int _cursorIndexOfStatus = CursorUtil.getColumnIndexOrThrow(_cursor, "status");
+          final int _cursorIndexOfLateMinutes = CursorUtil.getColumnIndexOrThrow(_cursor, "lateMinutes");
+          final int _cursorIndexOfMethod = CursorUtil.getColumnIndexOrThrow(_cursor, "method");
+          final int _cursorIndexOfRecordedByUserId = CursorUtil.getColumnIndexOrThrow(_cursor, "recordedByUserId");
+          final int _cursorIndexOfRecordedByName = CursorUtil.getColumnIndexOrThrow(_cursor, "recordedByName");
+          final int _cursorIndexOfSynced = CursorUtil.getColumnIndexOrThrow(_cursor, "synced");
+          final List<AttendanceEntity> _result = new ArrayList<AttendanceEntity>(_cursor.getCount());
+          while (_cursor.moveToNext()) {
+            final AttendanceEntity _item;
+            final String _tmpId;
+            _tmpId = _cursor.getString(_cursorIndexOfId);
+            final String _tmpCampaignId;
+            _tmpCampaignId = _cursor.getString(_cursorIndexOfCampaignId);
+            final String _tmpPersonId;
+            _tmpPersonId = _cursor.getString(_cursorIndexOfPersonId);
+            final String _tmpPersonNameSnapshot;
+            _tmpPersonNameSnapshot = _cursor.getString(_cursorIndexOfPersonNameSnapshot);
+            final String _tmpAttendanceDate;
+            _tmpAttendanceDate = _cursor.getString(_cursorIndexOfAttendanceDate);
+            final long _tmpCheckInTimeMillis;
+            _tmpCheckInTimeMillis = _cursor.getLong(_cursorIndexOfCheckInTimeMillis);
+            final Long _tmpCheckOutTimeMillis;
+            if (_cursor.isNull(_cursorIndexOfCheckOutTimeMillis)) {
+              _tmpCheckOutTimeMillis = null;
+            } else {
+              _tmpCheckOutTimeMillis = _cursor.getLong(_cursorIndexOfCheckOutTimeMillis);
+            }
+            final String _tmpStatus;
+            _tmpStatus = _cursor.getString(_cursorIndexOfStatus);
+            final int _tmpLateMinutes;
+            _tmpLateMinutes = _cursor.getInt(_cursorIndexOfLateMinutes);
+            final String _tmpMethod;
+            _tmpMethod = _cursor.getString(_cursorIndexOfMethod);
+            final String _tmpRecordedByUserId;
+            _tmpRecordedByUserId = _cursor.getString(_cursorIndexOfRecordedByUserId);
+            final String _tmpRecordedByName;
+            _tmpRecordedByName = _cursor.getString(_cursorIndexOfRecordedByName);
+            final boolean _tmpSynced;
+            final int _tmp;
+            _tmp = _cursor.getInt(_cursorIndexOfSynced);
+            _tmpSynced = _tmp != 0;
+            _item = new AttendanceEntity(_tmpId,_tmpCampaignId,_tmpPersonId,_tmpPersonNameSnapshot,_tmpAttendanceDate,_tmpCheckInTimeMillis,_tmpCheckOutTimeMillis,_tmpStatus,_tmpLateMinutes,_tmpMethod,_tmpRecordedByUserId,_tmpRecordedByName,_tmpSynced);
+            _result.add(_item);
+          }
+          return _result;
+        } finally {
+          _cursor.close();
+          _statement.release();
+        }
+      }
+    }, $completion);
+  }
+
+  @Override
   public Object findTodayRecord(final String personId, final String date,
       final Continuation<? super AttendanceEntity> $completion) {
     final String _sql = "SELECT * FROM attendance_records WHERE personId = ? AND attendanceDate = ? LIMIT 1";

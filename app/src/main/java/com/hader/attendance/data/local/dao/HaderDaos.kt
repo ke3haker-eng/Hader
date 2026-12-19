@@ -53,7 +53,7 @@ interface PersonDao {
     @Query("SELECT * FROM people WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): PersonEntity?
 
-    @Query("SELECT * FROM people WHERE synced = 0 AND isPlaceholder = 0")
+    @Query("SELECT * FROM people WHERE synced = 0")
     suspend fun getUnsyncedPeople(): List<PersonEntity>
 
     @Query("UPDATE people SET synced = 1 WHERE id IN (:ids)")
@@ -82,6 +82,9 @@ interface AttendanceDao {
 
     @Query("SELECT * FROM attendance_records WHERE personId = :personId ORDER BY attendanceDate DESC")
     fun observeByPerson(personId: String): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE personId = :personId")
+    suspend fun getRecordsForPerson(personId: String): List<AttendanceEntity>
 
     @Query("SELECT * FROM attendance_records WHERE personId = :personId AND attendanceDate = :date LIMIT 1")
     suspend fun findTodayRecord(personId: String, date: String): AttendanceEntity?

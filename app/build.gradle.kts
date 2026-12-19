@@ -39,16 +39,27 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
     }
 
+    val ksPath = (localProps.getProperty("KEYSTORE_FILE") ?: System.getenv("KEYSTORE_FILE") ?: "").trim()
+    val ksPass = (localProps.getProperty("KEYSTORE_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD") ?: "").trim()
+    val ksAlias = (localProps.getProperty("KEY_ALIAS") ?: System.getenv("KEY_ALIAS") ?: "").trim()
+    val ksKeyPass = (localProps.getProperty("KEY_PASSWORD") ?: System.getenv("KEY_PASSWORD") ?: "").trim()
+    val hasReleaseKeystore = ksPath.isNotEmpty() && file(ksPath).exists() && ksPass.isNotEmpty() && ksAlias.isNotEmpty()
+
     signingConfigs {
-        create("releaseDebugFallback") {
-            // يبني release APK/AAB جاهزاً للتثبيت والتجربة المباشرة إذا لم تتوفر مفاتيح توقيع سرية
+        create("releaseFixed") {
+            if (hasReleaseKeystore) {
+                storeFile = file(ksPath)
+                storePassword = ksPass
+                keyAlias = ksAlias
+                keyPassword = ksKeyPass.ifEmpty { ksPass }
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("releaseFixed") else signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

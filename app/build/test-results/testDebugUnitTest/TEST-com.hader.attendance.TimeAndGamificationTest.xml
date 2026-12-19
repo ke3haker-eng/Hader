@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.hader.attendance.TimeAndGamificationTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-19T12:17:00" hostname="runnervmee2he" time="0.015">
+<testsuite name="com.hader.attendance.TimeAndGamificationTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-19T12:24:58" hostname="runnervmee2he" time="0.017">
   <properties/>
-  <testcase name="evaluateStatus_lateAfterGrace" classname="com.hader.attendance.TimeAndGamificationTest" time="0.014"/>
+  <testcase name="evaluateStatus_lateAfterGrace" classname="com.hader.attendance.TimeAndGamificationTest" time="0.017"/>
   <testcase name="evaluateStatus_onTimeWithinGrace" classname="com.hader.attendance.TimeAndGamificationTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

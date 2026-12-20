@@ -347,6 +347,7 @@ fun HaderRootApp(
                         onEditPerson = { editingPerson = it },
                         onEnrollFace = { viewModel.startFaceEnrollment(it) },
                         onManualCheckIn = { viewModel.manualCheckIn(it) },
+                        onAddPastAttendance = { p, d, late -> viewModel.recordAttendanceForDate(p, d, late) },
                         onDeletePerson = { viewModel.deletePerson(it) },
                         onDeletePeopleBatch = { viewModel.deletePeopleBatch(it) }
                     )
@@ -683,6 +684,7 @@ private fun PeopleTab(
     onEditPerson: (PersonEntity) -> Unit,
     onEnrollFace: (PersonEntity) -> Unit,
     onManualCheckIn: (PersonEntity) -> Unit,
+    onAddPastAttendance: (PersonEntity, String, Boolean) -> Unit,
     onDeletePerson: (PersonEntity) -> Unit,
     onDeletePeopleBatch: (List<PersonEntity>) -> Unit
 ) {
@@ -695,6 +697,7 @@ private fun PeopleTab(
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var pendingDeleteTargets by remember { mutableStateOf<List<PersonEntity>?>(null) }
+    var pastAttendanceTarget by remember { mutableStateOf<PersonEntity?>(null) }
 
     val filtered = people.filter { p ->
         val matchesTab = when (filterMode) {
@@ -975,6 +978,14 @@ private fun PeopleTab(
 
                     if (canAddOrEdit) {
                         Spacer(Modifier.height(4.dp))
+                        Button(
+                            onClick = { detailPerson = null; pastAttendanceTarget = p },
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("تسجيل حضور ليوم سابق", fontWeight = FontWeight.Bold)
+                        }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(onClick = { detailPerson = null; onEditPerson(p) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
                                 Text("تعديل", style = MaterialTheme.typography.labelMedium)
@@ -995,6 +1006,62 @@ private fun PeopleTab(
                 }
             },
             confirmButton = { Button(onClick = { detailPerson = null }) { Text("إغلاق") } }
+        )
+    }
+
+    // نافذة إضافة حضور ليوم سابق
+    pastAttendanceTarget?.let { target ->
+        val sdf = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
+        val todayStr = remember { sdf.format(java.util.Date()) }
+        val yesterdayStr = remember { sdf.format(java.util.Date(System.currentTimeMillis() - 86400000L)) }
+        val twoDaysStr = remember { sdf.format(java.util.Date(System.currentTimeMillis() - 2 * 86400000L)) }
+        var pickedDate by remember(target.id) { mutableStateOf(yesterdayStr) }
+        var isLatePick by remember(target.id) { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { pastAttendanceTarget = null },
+            title = { Text("تسجيل حضور ليوم سابق", fontWeight = FontWeight.Bold, color = EmeraldDark) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(target.fullName, fontWeight = FontWeight.Bold, color = EmeraldPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = pickedDate == todayStr, onClick = { pickedDate = todayStr }, label = { Text("اليوم") })
+                        FilterChip(selected = pickedDate == yesterdayStr, onClick = { pickedDate = yesterdayStr }, label = { Text("أمس") })
+                        FilterChip(selected = pickedDate == twoDaysStr, onClick = { pickedDate = twoDaysStr }, label = { Text("قبل يومين") })
+                    }
+                    OutlinedTextField(
+                        value = pickedDate,
+                        onValueChange = { pickedDate = it },
+                        label = { Text("التاريخ (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !isLatePick,
+                            onClick = { isLatePick = false },
+                            label = { Text("في الموعد (+15 XP)") }
+                        )
+                        FilterChip(
+                            selected = isLatePick,
+                            onClick = { isLatePick = true },
+                            label = { Text("متأخر (+8 XP)") }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAddPastAttendance(target, pickedDate, isLatePick)
+                        pastAttendanceTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
+                ) { Text("تسجيل الحضور") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pastAttendanceTarget = null }) { Text("إلغاء") }
+            }
         )
     }
 

@@ -26,7 +26,7 @@
 
   const defaultState = () => ({
     session: null, // null | { role: 'OWNER'|'SUPERVISOR'|'MEMBER', user: {...} }
-    loginRole: 'OWNER',
+    loginRole: 'MEMBER',
     loginError: '',
     tab: 'dashboard',
     search: '',
@@ -325,6 +325,7 @@
     const exists = state.attendance.find((a) => a.person_id === person.id && a.attendance_date === today);
     if (exists) {
       toast(`${fullNameOf(person)} مسجّل حضوره بالفعل اليوم الساعة ${fmtTime(exists.check_in_time)}`);
+      showScanBanner(fullNameOf(person), `مسجّل مسبقاً اليوم • الساعة ${fmtTime(exists.check_in_time)}`, 'dup');
       return;
     }
     const { status, lateMinutes } = evaluateStatus(state.campaign.start_time_hhmm, state.campaign.grace_minutes);
@@ -348,6 +349,65 @@
     render();
     const xp = status === 'ON_TIME' ? 15 : 8;
     toast(`تم تسجيل ${fullNameOf(person)} — ${status === 'ON_TIME' ? 'في الموعد' : `متأخر ${lateMinutes} دقيقة`} (+${xp} XP)`);
+    showScanBanner(fullNameOf(person), status === 'ON_TIME' ? `تم تسجيل الحضور الآن • في الموعد (+${xp} XP)` : `تم تسجيل الحضور الآن • متأخر ${lateMinutes} د (+${xp} XP)`, status === 'ON_TIME' ? 'success' : 'late');
+    if (navigator.onLine) syncAll(true);
+  }
+
+  function showScanBanner(studentName, badgeText, tone = 'success') {
+    const existing = document.getElementById('haderScanBanner');
+    if (existing) existing.remove();
+    const palette = tone === 'dup'
+      ? { bg: '#e0f2fe', border: '#0369a1', color: '#0369a1' }
+      : tone === 'late'
+        ? { bg: '#fef3c7', border: '#b45309', color: '#b45309' }
+        : tone === 'error'
+          ? { bg: '#fee2e2', border: '#b91c1c', color: '#b91c1c' }
+          : { bg: '#d1fae5', border: '#047857', color: '#047857' };
+    const el = document.createElement('div');
+    el.id = 'haderScanBanner';
+    el.style.cssText = `position:fixed;bottom:84px;left:16px;right:16px;z-index:9999;background:${palette.bg};border:2px solid ${palette.border};border-radius:18px;padding:16px 18px;text-align:center;box-shadow:0 12px 28px rgba(0,0,0,0.22);direction:rtl;`;
+    el.innerHTML = `
+      <div style="font-size:13px;font-weight:700;color:${palette.color};margin-bottom:6px;">${esc(badgeText)}</div>
+      <div style="font-size:22px;font-weight:800;color:#064e3b;margin-bottom:10px;">${esc(studentName)}</div>
+      <button id="haderScanBannerClose" style="background:${palette.border};color:#fff;border:none;border-radius:10px;padding:7px 20px;font-weight:700;font-size:13px;cursor:pointer;">حسناً</button>
+    `;
+    document.body.appendChild(el);
+    el.querySelector('#haderScanBannerClose')?.addEventListener('click', () => el.remove());
+    clearTimeout(window.__haderScanBannerTimer);
+    window.__haderScanBannerTimer = setTimeout(() => el.remove(), 3400);
+  }
+
+  function recordAttendanceForDate(person, dateStr, isLate = false) {
+    const cleanDate = (dateStr || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      toast('صيغة التاريخ غير صحيحة (YYYY-MM-DD)');
+      return;
+    }
+    const exists = state.attendance.find((a) => a.person_id === person.id && a.attendance_date === cleanDate);
+    if (exists) {
+      toast(`${fullNameOf(person)} مسجّل مسبقاً بتاريخ ${cleanDate}`);
+      return;
+    }
+    const status = isLate ? 'LATE' : 'ON_TIME';
+    const rec = {
+      id: uuid(),
+      campaign_id: state.campaign.id || 'default-campaign',
+      person_id: person.id,
+      person_name_snapshot: fullNameOf(person),
+      attendance_date: cleanDate,
+      check_in_time: new Date(`${cleanDate}T${state.campaign.start_time_hhmm || '04:15'}:00`).toISOString(),
+      status,
+      late_minutes: isLate ? 15 : 0,
+      method: 'MANUAL_PAST',
+      recorded_by_user_id: state.session?.user?.id || 'owner-1',
+      recorded_by_name: state.session?.user?.full_name || 'المالك الرئيسي'
+    };
+    state.attendance.unshift(rec);
+    state.pendingAttendance.push(rec);
+    recomputeXpLocally(person.id);
+    saveState();
+    render();
+    toast(`تم إضافة حضور ${fullNameOf(person)} بتاريخ ${cleanDate} (+${isLate ? 8 : 15} XP)`);
     if (navigator.onLine) syncAll(true);
   }
 
@@ -490,62 +550,96 @@
 
   function renderLogin(root) {
     const cfg = getConfig();
-    const role = state.loginRole;
+    const role = state.loginRole || 'MEMBER';
+    const mosqueSvg = `
+      <svg viewBox="0 0 360 124" style="width:100%;max-width:340px;height:118px;display:block;margin:0 auto 12px;" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="72" cy="30" r="26" fill="#e7c873" opacity="0.14"/>
+        <circle cx="72" cy="30" r="14.5" fill="#e7c873"/>
+        <circle cx="79.5" cy="25.5" r="12.5" fill="#042b21"/>
+        <circle cx="136" cy="22" r="2.6" fill="#e7c873" opacity="0.82"/>
+        <circle cx="204" cy="18" r="3" fill="#e7c873" opacity="0.85"/>
+        <circle cx="258" cy="26" r="2.4" fill="#e7c873" opacity="0.75"/>
+        <circle cx="300" cy="18" r="2.8" fill="#e7c873" opacity="0.8"/>
+        <rect x="64" y="48" width="16" height="76" fill="#0a3a2e"/>
+        <polygon points="60,49 72,29 84,49" fill="#0a3a2e"/>
+        <line x1="72" y1="22" x2="72" y2="30" stroke="#e7c873" stroke-width="2"/>
+        <rect x="280" y="48" width="16" height="76" fill="#0a3a2e"/>
+        <polygon points="276,49 288,29 300,49" fill="#0a3a2e"/>
+        <line x1="288" y1="22" x2="288" y2="30" stroke="#e7c873" stroke-width="2"/>
+        <path d="M88,124 A28,28 0 0,1 144,124 Z" fill="#0a3a2e"/>
+        <path d="M216,124 A28,28 0 0,1 272,124 Z" fill="#0a3a2e"/>
+        <path d="M122,98 C120,56 158,42 180,30 C202,42 240,56 238,98 Z" fill="#0a3a2e" stroke="#34d399" stroke-opacity="0.48" stroke-width="2"/>
+        <line x1="180" y1="20" x2="180" y2="31" stroke="#e7c873" stroke-width="2.5"/>
+        <circle cx="180" cy="19" r="3.5" fill="#e7c873"/>
+        <rect x="28" y="96" width="304" height="28" fill="#0a3a2e"/>
+        <path d="M164,124 L164,104 Q180,92 196,104 L196,124 Z" fill="#e7c873" opacity="0.28"/>
+        <line x1="0" y1="123" x2="360" y2="123" stroke="#e7c873" stroke-opacity="0.45" stroke-width="2"/>
+      </svg>
+    `;
+    const memberLbl = state.campaign.member_label || 'الطلاب';
     root.innerHTML = `
       <div class="login-shell">
+        <div class="login-top-pills">
+          <button class="login-pill ${role === 'OWNER' ? 'active' : ''}" data-role="OWNER">المالك</button>
+          <button class="login-pill ${role === 'SUPERVISOR' ? 'active' : ''}" data-role="SUPERVISOR">المشرف</button>
+          ${role !== 'MEMBER' ? `<button class="login-pill" data-role="MEMBER">${esc(memberLbl)}</button>` : ''}
+        </div>
+
         <div class="login-brand">
-          <img class="login-logo" src="./icon-192.png" alt="حاضر" />
-          <h1>حاضر</h1>
-          <p>نظام إدارة الحضور والانصراف الرسمي</p>
+          ${mosqueSvg}
+          <h1 style="font-size:32px;letter-spacing:0.3px;">حاضر</h1>
+          <p style="color:#e7c873;font-size:17px;font-weight:700;margin:6px 0 4px;">${esc(state.campaign.name || 'رجال الفجر')}</p>
+          <p style="font-size:12.5px;color:rgba(204,251,241,0.92);margin:0;">«إِنَّ قُرْآنَ الْفَجْرِ كَانَ مَشْهُودًا»</p>
         </div>
 
         <div class="login-card">
-          <div class="role-tabs">
-            <button class="role-tab ${role === 'OWNER' ? 'active' : ''}" data-role="OWNER">المالك</button>
-            <button class="role-tab ${role === 'SUPERVISOR' ? 'active' : ''}" data-role="SUPERVISOR">المشرف</button>
-            <button class="role-tab ${role === 'MEMBER' ? 'active' : ''}" data-role="MEMBER">الطالب</button>
-          </div>
-
           ${state.loginError ? `<div class="error-box">${esc(state.loginError)}</div>` : ''}
 
           ${role === 'OWNER' ? `
+            <h2 class="login-card-title">دخول المالك وإدارة الحملة</h2>
+            <p class="login-card-sub">أدخل حساب Gmail المربوط بحملتك للمزامنة وإدارة السجل</p>
             <div class="stack">
-              <div>
-                <label class="field-label">البريد الإلكتروني المربوط بالحساب (Gmail)</label>
-                <input class="input" id="ownerEmailInput" type="email" autocomplete="off" placeholder="أدخل بريد المالك (Gmail)" />
-              </div>
-              <button class="btn btn-dark" id="ownerLoginBtn">دخول المالك ومزامنة السحابة</button>
+              <input class="input" id="ownerEmailInput" type="email" autocomplete="off" placeholder="البريد الإلكتروني المربوط (Gmail)" />
+              <button class="btn btn-primary" id="ownerLoginBtn" style="height:48px;font-size:15px;">الدخول بحساب Gmail المربوط</button>
             </div>
           ` : role === 'SUPERVISOR' ? `
+            <h2 class="login-card-title">دخول المشرفين بالرمز</h2>
+            <p class="login-card-sub">أدخل رمز المشرف المخصص لك أو بريدك الإلكتروني</p>
             <div class="stack">
-              <div>
-                <label class="field-label">رمز المشرف (SUP-...) أو Gmail</label>
-                <input class="input" id="supInput" placeholder="SUP-XXXXXXXX" />
-              </div>
-              <button class="btn btn-dark" id="supLoginBtn">دخول المشرف</button>
+              <input class="input" id="supInput" placeholder="الرمز (SUP-...) أو Gmail" />
+              <button class="btn btn-primary" id="supLoginBtn" style="height:48px;font-size:15px;">دخول كمشرف</button>
             </div>
           ` : `
+            <h2 class="login-card-title">بوابة ${esc(memberLbl)}</h2>
+            <p class="login-card-sub">أدخل رمز بطاقتك أو بريد Gmail لعرض حضورك ونقاطك</p>
             <div class="stack">
-              <div>
-                <label class="field-label">رمز الطالب (HDR-...) أو Gmail</label>
-                <input class="input" id="memInput" placeholder="HDR-XXXXXXXX" />
-              </div>
-              <button class="btn btn-primary" id="memLoginBtn">دخول حساب الطالب</button>
+              <input class="input" id="memInput" placeholder="الرمز (HDR-...) أو Gmail" />
+              <button class="btn btn-primary" id="memLoginBtn" style="height:48px;font-size:15px;">عرض بياناتي وحضوري</button>
             </div>
           `}
 
           ${!cfg.ready ? `
             <div class="divider" style="margin:14px 0;"></div>
             <div class="stack">
-              <div class="meta">إعداد اتصال قاعدة البيانات (Supabase) مطلوب لأول مرة:</div>
-              <input class="input" id="loginCfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url)}" />
-              <input class="input" id="loginCfgKey" placeholder="Supabase Anon / Publishable Key" value="${esc(cfg.key)}" />
-              <button class="btn btn-outline btn-sm" id="loginSaveCfgBtn" style="width:100%;">حفظ الاتصال</button>
+              <button type="button" class="advanced-toggle-btn" id="loginToggleCfgBtn">إعدادات الاتصال المتقدمة (Supabase)</button>
+              <div id="loginCfgPanel" style="display:none;">
+                <div class="supabase-warn-box">تحذير: هذه الإعدادات تقنية خاصة بالمالك فقط. أي عبث أو تعديل بها سيؤدي إلى توقف التطبيق عن العمل على جهازك.</div>
+                <div class="stack">
+                  <input class="input" id="loginCfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url)}" />
+                  <input class="input" id="loginCfgKey" type="password" placeholder="Supabase Anon / Publishable Key" value="${esc(cfg.key)}" />
+                  <button class="btn btn-outline btn-sm" id="loginSaveCfgBtn" style="width:100%;">حفظ الاتصال</button>
+                </div>
+              </div>
             </div>
           ` : ''}
         </div>
       </div>
     `;
+
+    root.querySelector('#loginToggleCfgBtn')?.addEventListener('click', () => {
+      const panel = root.querySelector('#loginCfgPanel');
+      if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    });
 
     root.querySelectorAll('[data-role]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -753,6 +847,7 @@
     root.querySelector('#syncBtn')?.addEventListener('click', () => syncAll(false));
     root.querySelector('#logoutBtn')?.addEventListener('click', () => {
       state.session = null;
+      state.loginRole = 'MEMBER';
       saveState();
       render();
     });
@@ -941,7 +1036,10 @@
       const code = el.querySelector('#manualQrInput').value.trim();
       const p = state.people.find((x) => x.qr_code.toLowerCase() === code.toLowerCase());
       if (p) recordAttendance(p, 'MANUAL');
-      else toast('لم يتم العثور على هذا الرمز');
+      else {
+        toast('لم يتم العثور على هذا الرمز');
+        showScanBanner(code || 'بطاقة غير معروفة', 'غير مسجّلة في الحملة', 'error');
+      }
     });
   }
 
@@ -1014,7 +1112,21 @@
               <div class="meta">${esc(r.method || 'MANUAL')} | ${esc(r.recorded_by_name || '')}</div>
             </div>
           `).join('')}
-          ${perms.add ? `<button class="btn" id="detailDeleteBtn" style="background:#dc2626;color:#fff;margin-top:8px;">${SVG.trash}<span>حذف الطالب نهائياً</span></button>` : ''}
+          ${perms.add ? `
+            <div class="divider" style="margin:10px 0;"></div>
+            <div style="background:#fff;border-radius:10px;padding:10px;border:1px solid #cbd5e1;">
+              <div style="font-weight:700;font-size:13px;color:var(--emerald-dark);margin-bottom:6px;">تسجيل حضور ليوم سابق</div>
+              <div class="row" style="gap:6px;margin-bottom:6px;">
+                <input class="input" type="date" id="pastDateInput" value="${todayStr()}" />
+                <select class="input" id="pastStatusSelect" style="max-width:130px;">
+                  <option value="ON_TIME">في الموعد (+15)</option>
+                  <option value="LATE">متأخر (+8)</option>
+                </select>
+              </div>
+              <button class="btn btn-primary btn-sm" id="addPastAttBtn" style="width:100%;">إضافة حضور لهذا اليوم</button>
+            </div>
+            <button class="btn" id="detailDeleteBtn" style="background:#dc2626;color:#fff;margin-top:8px;">${SVG.trash}<span>حذف الطالب نهائياً</span></button>
+          ` : ''}
         </div>
       `;
     }
@@ -1085,6 +1197,12 @@
     `;
 
     el.querySelector('#closeDetailBtn')?.addEventListener('click', () => { detailPersonId = null; render(); });
+    el.querySelector('#addPastAttBtn')?.addEventListener('click', () => {
+      if (!detailP) return;
+      const d = el.querySelector('#pastDateInput')?.value || '';
+      const isLate = (el.querySelector('#pastStatusSelect')?.value || 'ON_TIME') === 'LATE';
+      recordAttendanceForDate(detailP, d, isLate);
+    });
     el.querySelector('#detailDeleteBtn')?.addEventListener('click', () => { if (detailP) deletePeopleList([detailP]); });
     el.querySelector('#addPersonBtn')?.addEventListener('click', () => {
       addPerson(
@@ -1211,12 +1329,15 @@
         <div class="perm-row"><span>فترة السماح</span><strong>${state.campaign.grace_minutes ?? 10} دقيقة</strong></div>
       </div>
 
-      <div class="card">
-        <h3 class="card-title">الاتصال بقاعدة البيانات (Supabase)</h3>
-        <div class="stack">
-          <input class="input" id="cfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url)}" />
-          <input class="input" id="cfgKey" placeholder="Supabase Anon / Publishable Key" value="${esc(cfg.key)}" />
-          <button class="btn btn-primary" id="saveCfgBtn">حفظ ومزامنة الآن</button>
+      <div class="card" style="padding:12px;">
+        <button type="button" class="advanced-toggle-btn" id="toggleSupabaseSettingsBtn">إعدادات متقدمة — الاتصال بقاعدة البيانات (اضغط لفتحها)</button>
+        <div id="supabaseSettingsPanel" style="display:none;margin-top:10px;">
+          <div class="supabase-warn-box">تحذير هام: هذه الإعدادات تقنية خاصة بالمطور/المالك فقط. أي عبث أو تعديل في الرابط أو المفتاح سيؤدي إلى توقف التطبيق والمزامنة عن العمل على هذا الجهاز.</div>
+          <div class="stack">
+            <input class="input" id="cfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url)}" />
+            <input class="input" id="cfgKey" type="password" autocomplete="off" placeholder="Supabase Anon / Publishable Key" value="${esc(cfg.key)}" />
+            <button class="btn btn-primary" id="saveCfgBtn">حفظ ومزامنة الآن</button>
+          </div>
         </div>
       </div>
 
@@ -1229,6 +1350,10 @@
     `;
 
     el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy)));
+    el.querySelector('#toggleSupabaseSettingsBtn')?.addEventListener('click', () => {
+      const panel = el.querySelector('#supabaseSettingsPanel');
+      if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    });
     el.querySelector('#saveCfgBtn')?.addEventListener('click', () => {
       localStorage.setItem(CFG_KEY, JSON.stringify({
         SUPABASE_URL: el.querySelector('#cfgUrl').value.trim(),

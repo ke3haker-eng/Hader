@@ -51,7 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -63,6 +65,7 @@ import com.hader.attendance.ui.theme.EmeraldLight
 import com.hader.attendance.ui.theme.EmeraldPrimary
 import com.hader.attendance.util.FaceRecognitionHelper
 import java.util.concurrent.Executors
+import kotlinx.coroutines.delay
 
 @Composable
 fun QrAndFaceScannerScreen(
@@ -100,6 +103,8 @@ fun QrAndFaceScannerScreen(
     var lastTriggerTime by remember { mutableStateOf(0L) }
     var liveHint by remember { mutableStateOf("وجّه الكاميرا نحو الرمز أو الوجه") }
     val capturedSamples = remember { mutableStateListOf<String>() }
+    var enrollReadyStartMs by remember { mutableStateOf(0L) }
+    var enrollCountdownSec by remember { mutableStateOf(0) }
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
 
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -121,6 +126,13 @@ fun QrAndFaceScannerScreen(
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) {
             launcher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    LaunchedEffect(scanFeedback) {
+        if (scanFeedback != null && scanFeedback !is ScanResultUi.UnknownQr) {
+            delay(3200L)
+            onDismissFeedback()
         }
     }
 
@@ -188,6 +200,8 @@ fun QrAndFaceScannerScreen(
                                 if (scanMode == "FACE") {
                                     liveHint = "ضع الوجه واضحاً داخل الدائرة"
                                     capturedSamples.clear()
+                                    enrollReadyStartMs = 0L
+                                    enrollCountdownSec = 0
                                 }
                             } else {
                                 val quality = FaceRecognitionHelper.evaluateAndExtract(
@@ -197,19 +211,49 @@ fun QrAndFaceScannerScreen(
                                 )
                                 liveHint = quality.hintArabic
                                 if (quality.isReady && quality.signature != null) {
-                                    capturedSamples.add(quality.signature)
-                                    val needed = if (enrollOnlyMode) 3 else 2
-                                    liveHint = "جارٍ التحقق من الوجه (${capturedSamples.size}/$needed)..."
-                                    if (capturedSamples.size >= needed) {
-                                        val averaged = FaceRecognitionHelper.averageSignatures(capturedSamples.toList())
-                                        capturedSamples.clear()
-                                        if (averaged != null) {
-                                            lastTriggerTime = System.currentTimeMillis()
-                                            onFaceSignatureDetected(averaged)
+                                    if (enrollOnlyMode) {
+                                        val tNow = System.currentTimeMillis()
+                                        if (enrollReadyStartMs == 0L) {
+                                            enrollReadyStartMs = tNow
+                                        }
+                                        val elapsed = tNow - enrollReadyStartMs
+                                        val remainingSec = ((3000L - elapsed + 999L) / 1000L).toInt().coerceIn(0, 3)
+                                        enrollCountdownSec = remainingSec
+                                        if (elapsed < 3000L) {
+                                            liveHint = "ثبّت وجهك داخل الإطار... الالتقاط خلال $remainingSec ثانية"
+                                            capturedSamples.clear()
+                                        } else {
+                                            capturedSamples.add(quality.signature)
+                                            val needed = 3
+                                            liveHint = "جارٍ التقاط البصمة (${capturedSamples.size}/$needed)..."
+                                            if (capturedSamples.size >= needed) {
+                                                val averaged = FaceRecognitionHelper.averageSignatures(capturedSamples.toList())
+                                                capturedSamples.clear()
+                                                enrollReadyStartMs = 0L
+                                                enrollCountdownSec = 0
+                                                if (averaged != null) {
+                                                    lastTriggerTime = System.currentTimeMillis()
+                                                    onFaceSignatureDetected(averaged)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        capturedSamples.add(quality.signature)
+                                        val needed = 2
+                                        liveHint = "جارٍ التحقق من الوجه (${capturedSamples.size}/$needed)..."
+                                        if (capturedSamples.size >= needed) {
+                                            val averaged = FaceRecognitionHelper.averageSignatures(capturedSamples.toList())
+                                            capturedSamples.clear()
+                                            if (averaged != null) {
+                                                lastTriggerTime = System.currentTimeMillis()
+                                                onFaceSignatureDetected(averaged)
+                                            }
                                         }
                                     }
                                 } else {
                                     capturedSamples.clear()
+                                    enrollReadyStartMs = 0L
+                                    enrollCountdownSec = 0
                                 }
                             }
                         }
@@ -355,10 +399,28 @@ fun QrAndFaceScannerScreen(
                             if (scanMode == "QR") Color.White.copy(alpha = 0.9f) else Color(0xFF34D399),
                             RoundedCornerShape(if (scanMode == "FACE") 125.dp else 22.dp)
                         ),
-                    contentAlignment = Alignment.BottomCenter
+                    contentAlignment = Alignment.Center
                 ) {
+                    if (enrollOnlyMode && enrollCountdownSec > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(92.dp)
+                                .background(EmeraldDark.copy(alpha = 0.82f), RoundedCornerShape(50))
+                                .border(3.dp, Color(0xFFE7C873), RoundedCornerShape(50)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "$enrollCountdownSec",
+                                color = Color.White,
+                                fontSize = 44.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier
+                            .align(Alignment.BottomCenter)
                             .padding(bottom = 10.dp)
                             .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -380,16 +442,56 @@ fun QrAndFaceScannerScreen(
                 is ScanResultUi.UnknownQr -> Color(0xFFCCFBF1)
                 is ScanResultUi.Error -> Color(0xFFFEE2E2)
             }
-            val msg = when (fb) {
-                is ScanResultUi.Success -> fb.message
-                is ScanResultUi.Duplicate -> fb.message
-                is ScanResultUi.UnknownQr -> "بطاقة غير مسجلة: ${fb.qrCode}"
+            val accentColor = when (fb) {
+                is ScanResultUi.Success -> if (fb.isLate) Color(0xFFB45309) else Color(0xFF047857)
+                is ScanResultUi.Duplicate -> Color(0xFF0369A1)
+                is ScanResultUi.UnknownQr -> EmeraldDark
+                is ScanResultUi.Error -> Color(0xFFB91C1C)
+            }
+            val badgeText = when (fb) {
+                is ScanResultUi.Success -> if (fb.isLate) "تم تسجيل الحضور الآن • متأخر (+${fb.xpGained} XP)" else "تم تسجيل الحضور الآن • في الموعد (+${fb.xpGained} XP)"
+                is ScanResultUi.Duplicate -> if (fb.timeText.isNotBlank()) "مسجّل مسبقاً اليوم • الساعة ${fb.timeText}" else "مسجّل مسبقاً اليوم"
+                is ScanResultUi.UnknownQr -> "بطاقة غير مسجلة"
+                is ScanResultUi.Error -> "تعذّر التسجيل"
+            }
+            val bigTitle = when (fb) {
+                is ScanResultUi.Success -> fb.studentName.ifBlank { fb.message }
+                is ScanResultUi.Duplicate -> fb.studentName.ifBlank { fb.message }
+                is ScanResultUi.UnknownQr -> fb.qrCode
                 is ScanResultUi.Error -> fb.message
             }
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = bgColor), shape = RoundedCornerShape(14.dp)) {
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(msg, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    Button(onClick = onDismissFeedback, colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark)) { Text("حسناً") }
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, accentColor, RoundedCornerShape(18.dp)),
+                colors = CardDefaults.cardColors(containerColor = bgColor),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        badgeText,
+                        color = accentColor,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        bigTitle,
+                        color = EmeraldDark,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = onDismissFeedback,
+                        colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text("حسناً", fontWeight = FontWeight.Bold) }
                 }
             }
         }

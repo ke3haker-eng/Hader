@@ -7,8 +7,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +54,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,12 +65,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hader.attendance.data.local.entity.AttendanceEntity
 import com.hader.attendance.data.local.entity.CampaignEntity
 import com.hader.attendance.data.local.entity.PersonEntity
@@ -98,6 +108,133 @@ fun rememberGoogleAccountPicker(onEmailPicked: (String) -> Unit): () -> Unit {
 }
 
 @Composable
+private fun IslamicMosqueHeaderArtwork(modifier: Modifier = Modifier) {
+    val gold = Color(0xFFE7C873)
+    val domeColor = Color(0xFF0A3A2E)
+    val domeEdge = Color(0xFF34D399).copy(alpha = 0.45f)
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        // Soft glowing moon halo & crescent at top
+        val moonCenter = Offset(w * 0.22f, h * 0.24f)
+        drawCircle(
+            color = gold.copy(alpha = 0.14f),
+            radius = h * 0.24f,
+            center = moonCenter
+        )
+        drawCircle(
+            color = gold,
+            radius = h * 0.125f,
+            center = moonCenter
+        )
+        drawCircle(
+            color = Color(0xFF053326),
+            radius = h * 0.105f,
+            center = Offset(moonCenter.x + h * 0.055f, moonCenter.y - h * 0.025f)
+        )
+
+        // Subtle geometric stars
+        val stars = listOf(
+            Offset(w * 0.38f, h * 0.18f) to 3.5f,
+            Offset(w * 0.56f, h * 0.14f) to 4.2f,
+            Offset(w * 0.72f, h * 0.22f) to 3.2f,
+            Offset(w * 0.84f, h * 0.16f) to 3.8f,
+            Offset(w * 0.12f, h * 0.44f) to 2.8f,
+            Offset(w * 0.65f, h * 0.34f) to 2.8f
+        )
+        stars.forEach { (pt, r) ->
+            drawCircle(color = gold.copy(alpha = 0.75f), radius = r, center = pt)
+        }
+
+        // Left minaret
+        val lmX = w * 0.18f
+        drawRect(
+            color = domeColor,
+            topLeft = Offset(lmX, h * 0.42f),
+            size = Size(w * 0.045f, h * 0.58f)
+        )
+        drawPath(
+            path = Path().apply {
+                moveTo(lmX - 4f, h * 0.43f)
+                lineTo(lmX + w * 0.0225f, h * 0.26f)
+                lineTo(lmX + w * 0.045f + 4f, h * 0.43f)
+                close()
+            },
+            color = domeColor
+        )
+        drawLine(gold.copy(alpha = 0.7f), Offset(lmX + w * 0.0225f, h * 0.22f), Offset(lmX + w * 0.0225f, h * 0.27f), strokeWidth = 2.5f)
+
+        // Right minaret
+        val rmX = w * 0.775f
+        drawRect(
+            color = domeColor,
+            topLeft = Offset(rmX, h * 0.42f),
+            size = Size(w * 0.045f, h * 0.58f)
+        )
+        drawPath(
+            path = Path().apply {
+                moveTo(rmX - 4f, h * 0.43f)
+                lineTo(rmX + w * 0.0225f, h * 0.26f)
+                lineTo(rmX + w * 0.045f + 4f, h * 0.43f)
+                close()
+            },
+            color = domeColor
+        )
+        drawLine(gold.copy(alpha = 0.7f), Offset(rmX + w * 0.0225f, h * 0.22f), Offset(rmX + w * 0.0225f, h * 0.27f), strokeWidth = 2.5f)
+
+        // Side domes
+        drawArc(
+            color = domeColor,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(w * 0.24f, h * 0.58f),
+            size = Size(w * 0.16f, h * 0.42f)
+        )
+        drawArc(
+            color = domeColor,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(w * 0.60f, h * 0.58f),
+            size = Size(w * 0.16f, h * 0.42f)
+        )
+
+        // Central grand mosque dome
+        val mainDome = Path().apply {
+            moveTo(w * 0.34f, h * 0.80f)
+            cubicTo(w * 0.33f, h * 0.48f, w * 0.44f, h * 0.38f, w * 0.50f, h * 0.30f)
+            cubicTo(w * 0.56f, h * 0.38f, w * 0.67f, h * 0.48f, w * 0.66f, h * 0.80f)
+            close()
+        }
+        drawPath(mainDome, color = domeColor)
+        drawPath(mainDome, color = domeEdge, style = Stroke(width = 2.2f))
+
+        // Finial on main dome
+        drawLine(gold, Offset(w * 0.50f, h * 0.23f), Offset(w * 0.50f, h * 0.31f), strokeWidth = 3f)
+        drawCircle(gold, radius = 4f, center = Offset(w * 0.50f, h * 0.22f))
+
+        // Base silhouette & warm arch
+        drawRect(
+            color = domeColor,
+            topLeft = Offset(w * 0.08f, h * 0.78f),
+            size = Size(w * 0.84f, h * 0.22f)
+        )
+        // Subtle arched doorway glow
+        val archPath = Path().apply {
+            moveTo(w * 0.455f, h)
+            lineTo(w * 0.455f, h * 0.85f)
+            quadraticBezierTo(w * 0.50f, h * 0.77f, w * 0.545f, h * 0.85f)
+            lineTo(w * 0.545f, h)
+            close()
+        }
+        drawPath(archPath, color = gold.copy(alpha = 0.28f))
+        drawLine(gold.copy(alpha = 0.45f), Offset(0f, h - 1f), Offset(w, h - 1f), strokeWidth = 2f)
+    }
+}
+
+@Composable
 fun UnifiedLoginScreen(
     campaign: CampaignEntity,
     loginError: String?,
@@ -108,116 +245,225 @@ fun UnifiedLoginScreen(
     onMemberLogin: (String) -> Unit,
     onScanBadgeForLogin: (String) -> Unit
 ) {
-    var selectedMode by remember { mutableStateOf("OWNER") }
+    // الواجهة الافتراضية دائماً هي بوابة الطلاب
+    var selectedMode by remember { mutableStateOf("MEMBER") }
     var identifier by remember { mutableStateOf("") }
+    val goldAccent = Color(0xFFE7C873)
 
-    val chipColors = FilterChipDefaults.filterChipColors(
-        containerColor = Color.White.copy(alpha = 0.14f),
-        labelColor = Color.White,
-        selectedContainerColor = EmeraldLight,
-        selectedLabelColor = EmeraldDark
-    )
-
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(EmeraldDark, Color(0xFF0A3D31))))
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF042B21), EmeraldDark, Color(0xFF0B5D4B))
+                )
+            )
     ) {
-        Icon(Icons.Default.Fingerprint, contentDescription = null, tint = EmeraldLight, modifier = Modifier.size(68.dp))
-        Spacer(Modifier.height(8.dp))
-        Text("حاضر", style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Bold)
-        Text(campaign.name, style = MaterialTheme.typography.titleMedium, color = EmeraldLight)
-        Spacer(Modifier.height(20.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = selectedMode == "OWNER",
-                onClick = { selectedMode = "OWNER" },
-                label = { Text("المالك", fontWeight = FontWeight.Bold) },
-                colors = chipColors,
-                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMode == "OWNER", borderColor = Color.White.copy(alpha = 0.35f), selectedBorderColor = EmeraldLight)
-            )
-            FilterChip(
-                selected = selectedMode == "SUPERVISOR",
-                onClick = { selectedMode = "SUPERVISOR" },
-                label = { Text("المشرف", fontWeight = FontWeight.Bold) },
-                colors = chipColors,
-                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMode == "SUPERVISOR", borderColor = Color.White.copy(alpha = 0.35f), selectedBorderColor = EmeraldLight)
-            )
-            FilterChip(
-                selected = selectedMode == "MEMBER",
-                onClick = { selectedMode = "MEMBER" },
-                label = { Text(campaign.memberLabel, fontWeight = FontWeight.Bold) },
-                colors = chipColors,
-                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selectedMode == "MEMBER", borderColor = Color.White.copy(alpha = 0.35f), selectedBorderColor = EmeraldLight)
-            )
+        // أزرار المالك والمشرف في الزاوية العلوية بشكل أنيق وخفيف
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 18.dp, end = 16.dp, start = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selectedMode != "MEMBER") {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.16f),
+                    modifier = Modifier
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .clickable { selectedMode = "MEMBER" }
+                ) {
+                    Text(
+                        campaign.memberLabel,
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (selectedMode == "SUPERVISOR") goldAccent else Color.White.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .border(
+                        1.dp,
+                        if (selectedMode == "SUPERVISOR") goldAccent else Color.White.copy(alpha = 0.32f),
+                        RoundedCornerShape(50)
+                    )
+                    .clickable { selectedMode = "SUPERVISOR" }
+            ) {
+                Text(
+                    "المشرف",
+                    color = if (selectedMode == "SUPERVISOR") EmeraldDark else Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (selectedMode == "OWNER") goldAccent else Color.White.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .border(
+                        1.dp,
+                        if (selectedMode == "OWNER") goldAccent else Color.White.copy(alpha = 0.32f),
+                        RoundedCornerShape(50)
+                    )
+                    .clickable { selectedMode = "OWNER" }
+            ) {
+                Text(
+                    "المالك",
+                    color = if (selectedMode == "OWNER") EmeraldDark else Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                when (selectedMode) {
-                    "OWNER" -> {
-                        Text("دخول المالك وإدارة الحملة", fontWeight = FontWeight.Bold, color = EmeraldDark)
-                        Button(
-                            onClick = onOwnerBiometricLogin,
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Default.Fingerprint, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("الدخول ببصمة الجوال", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = onOpenGmailLink, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Default.CloudUpload, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (campaign.ownerEmail.isNullOrBlank()) "ربط حساب Gmail والرفع للسحابة" else "الدخول بحساب Gmail المربوط")
-                        }
+            Spacer(Modifier.height(28.dp))
 
-                    }
+            IslamicMosqueHeaderArtwork(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(128.dp)
+                    .clip(RoundedCornerShape(22.dp))
+            )
 
-                    "SUPERVISOR" -> {
-                        Text("دخول المشرفين بالرمز أو الباركود", fontWeight = FontWeight.Bold, color = EmeraldDark)
-                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text("الرمز (SUP-...) أو Gmail") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        Button(onClick = { onSupervisorLogin(identifier) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-                            Text("دخول كمشرف", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = { onScanBadgeForLogin("SUPERVISOR") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Default.QrCodeScanner, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("دخول بمسح بطاقة المشرف")
-                        }
-                    }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "حاضر",
+                style = MaterialTheme.typography.headlineLarge,
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                campaign.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = goldAccent,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "«إِنَّ قُرْآنَ الْفَجْرِ كَانَ مَشْهُودًا»",
+                style = MaterialTheme.typography.bodySmall,
+                color = EmeraldLight.copy(alpha = 0.9f),
+                textAlign = TextAlign.Center
+            )
 
-                    else -> {
-                        Text("بوابة ${campaign.memberLabel}", fontWeight = FontWeight.Bold, color = EmeraldDark)
-                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text("الرمز (HDR-...) أو Gmail") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        Button(onClick = { onMemberLogin(identifier) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
-                            Text("عرض بياناتي وحضوري", fontWeight = FontWeight.Bold)
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onScanBadgeForLogin("MEMBER") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Default.QrCodeScanner, null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("مسح QR")
+            Spacer(Modifier.height(20.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.97f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    when (selectedMode) {
+                        "OWNER" -> {
+                            Text("دخول المالك وإدارة الحملة", fontWeight = FontWeight.Bold, color = EmeraldDark, fontSize = 17.sp)
+                            Button(
+                                onClick = onOwnerBiometricLogin,
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Default.Fingerprint, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("الدخول ببصمة الجوال", fontWeight = FontWeight.Bold)
                             }
+                            OutlinedButton(
+                                onClick = onOpenGmailLink,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Default.CloudUpload, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (campaign.ownerEmail.isNullOrBlank()) "ربط حساب Gmail والرفع للسحابة" else "الدخول بحساب Gmail المربوط")
+                            }
+                        }
 
+                        "SUPERVISOR" -> {
+                            Text("دخول المشرفين بالرمز أو الباركود", fontWeight = FontWeight.Bold, color = EmeraldDark, fontSize = 17.sp)
+                            OutlinedTextField(
+                                value = identifier,
+                                onValueChange = { identifier = it },
+                                label = { Text("الرمز (SUP-...) أو Gmail") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = { onSupervisorLogin(identifier) },
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("دخول كمشرف", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { onScanBadgeForLogin("SUPERVISOR") },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("دخول بمسح بطاقة المشرف")
+                            }
+                        }
+
+                        else -> {
+                            Text("بوابة ${campaign.memberLabel}", fontWeight = FontWeight.Bold, color = EmeraldDark, fontSize = 18.sp)
+                            Text(
+                                "أدخل رمز بطاقتك أو امسح الباركود لعرض حضورك ونقاطك",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF64748B),
+                                textAlign = TextAlign.Center
+                            )
+                            OutlinedTextField(
+                                value = identifier,
+                                onValueChange = { identifier = it },
+                                label = { Text("الرمز (HDR-...) أو Gmail") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = { onMemberLogin(identifier) },
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("عرض بياناتي وحضوري", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { onScanBadgeForLogin("MEMBER") },
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("الدخول بمسح بطاقة QR", fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
-                }
 
-                if (!loginError.isNullOrBlank()) {
-                    Text(loginError, color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall)
+                    if (!loginError.isNullOrBlank()) {
+                        Text(loginError, color = Color(0xFFDC2626), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }

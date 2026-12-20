@@ -28,8 +28,18 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 sealed class ScanResultUi {
-    data class Success(val message: String, val isLate: Boolean, val lateMinutes: Int) : ScanResultUi()
-    data class Duplicate(val message: String) : ScanResultUi()
+    data class Success(
+        val message: String,
+        val isLate: Boolean,
+        val lateMinutes: Int,
+        val studentName: String = "",
+        val xpGained: Int = 15
+    ) : ScanResultUi()
+    data class Duplicate(
+        val message: String,
+        val studentName: String = "",
+        val timeText: String = ""
+    ) : ScanResultUi()
     data class UnknownQr(val qrCode: String, val existingPlaceholder: PersonEntity? = null) : ScanResultUi()
     data class Error(val message: String) : ScanResultUi()
 }
@@ -294,8 +304,11 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         val today = TimeAndGamification.todayDateString()
         val already = attendanceDao.findTodayRecord(person.id, today)
         if (already != null) {
+            val tStr = TimeAndGamification.formatTime(already.checkInTimeMillis)
             _scanFeedback.value = ScanResultUi.Duplicate(
-                "${person.fullName} مسجّل حضوره بالفعل اليوم الساعة ${TimeAndGamification.formatTime(already.checkInTimeMillis)}"
+                "${person.fullName} مسجّل حضوره بالفعل اليوم الساعة $tStr",
+                studentName = person.fullName,
+                timeText = tStr
             )
             return
         }
@@ -323,8 +336,59 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         val gainedXp = if (status == "ON_TIME") 15 else 8
         personDao.update(person.copy(xpPoints = person.xpPoints + gainedXp, synced = false, updatedAtMillis = now))
         val statusText = if (status == "ON_TIME") "في الموعد ✅ (+15 XP)" else "متأخر $lateMinutes دقيقة ⏱ (+8 XP)"
-        _scanFeedback.value = ScanResultUi.Success("تم تسجيل ${person.fullName} — $statusText", status == "LATE", lateMinutes)
+        _scanFeedback.value = ScanResultUi.Success(
+            "تم تسجيل ${person.fullName} — $statusText",
+            status == "LATE",
+            lateMinutes,
+            studentName = person.fullName,
+            xpGained = gainedXp
+        )
         SyncWorker.enqueueNow(getApplication()); runSilentAutoSync()
+    }
+
+    fun recordAttendanceForDate(person: PersonEntity, dateStr: String, isLate: Boolean = false) {
+        val cleanDate = dateStr.trim()
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(cleanDate)) {
+            _toastMessage.value = "صيغة التاريخ يجب أن تكون YYYY-MM-DD"
+            return
+        }
+        viewModelScope.launch {
+            val already = attendanceDao.findTodayRecord(person.id, cleanDate)
+            if (already != null) {
+                _toastMessage.value = "${person.fullName} مسجّل مسبقاً بتاريخ $cleanDate"
+                return@launch
+            }
+            val camp = campaignDao.getCampaign() ?: CampaignEntity()
+            val actor = _currentUser.value
+            val status = if (isLate) "LATE" else "ON_TIME"
+            val gainedXp = if (isLate) 8 else 15
+            val now = System.currentTimeMillis()
+            val parsedMillis = try {
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                    .parse("$cleanDate ${camp.startTimeHhmm}")?.time ?: now
+            } catch (_: Exception) {
+                now
+            }
+            attendanceDao.insertStrict(
+                AttendanceEntity(
+                    id = UUID.randomUUID().toString(),
+                    campaignId = camp.id,
+                    personId = person.id,
+                    personNameSnapshot = person.fullName,
+                    attendanceDate = cleanDate,
+                    checkInTimeMillis = parsedMillis,
+                    status = status,
+                    lateMinutes = if (isLate) 15 else 0,
+                    method = "MANUAL_PAST",
+                    recordedByUserId = actor.id,
+                    recordedByName = actor.fullName,
+                    synced = false
+                )
+            )
+            personDao.update(person.copy(xpPoints = person.xpPoints + gainedXp, synced = false, updatedAtMillis = now))
+            _toastMessage.value = "تم إضافة حضور ${person.fullName} بتاريخ $cleanDate (+$gainedXp XP)"
+            SyncWorker.enqueueNow(getApplication()); runSilentAutoSync()
+        }
     }
 
     fun registerPersonFromQrAndCheckIn(

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hader-pwa-v1.9.9';
+const CACHE_NAME = 'hader-pwa-v2.0.3';
 const ASSETS = [
   './',
   './index.html',

@@ -110,16 +110,53 @@ html, body {
 
 .login-shell {
   min-height: 100vh;
-  background: linear-gradient(180deg, var(--emerald-dark) 0%, #0b5d47 34%, var(--bg) 34%);
-  padding: calc(32px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  position: relative;
+  background: linear-gradient(180deg, #042b21 0%, #064e3b 52%, #0b5d4b 100%);
+  padding: calc(20px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+}
+
+.login-top-pills {
+  position: absolute;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.login-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.18s ease;
+}
+
+.login-pill:active {
+  transform: scale(0.96);
+}
+
+.login-pill.active {
+  background: #e7c873;
+  border-color: #e7c873;
+  color: #064e3b;
 }
 
 .login-brand {
   text-align: center;
   color: #fff;
+  width: 100%;
+  max-width: 420px;
   margin-bottom: 20px;
 }
 
@@ -145,12 +182,57 @@ html, body {
 
 .login-card {
   width: 100%;
-  max-width: 440px;
-  background: var(--surface);
-  border-radius: 20px;
-  padding: 18px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-  border: 1px solid var(--border);
+  max-width: 420px;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 24px;
+  padding: 22px 20px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.login-card-title {
+  margin: 0 0 4px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: #064e3b;
+}
+
+.login-card-sub {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.supabase-warn-box {
+  background: #fef2f2;
+  border: 1.5px solid #dc2626;
+  color: #991b1b;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+
+.advanced-toggle-btn {
+  width: 100%;
+  background: transparent;
+  border: 1px dashed #cbd5e1;
+  color: #64748b;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .role-tabs {

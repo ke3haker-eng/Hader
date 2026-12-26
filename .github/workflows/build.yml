@@ -78,41 +78,21 @@ jobs:
           echo "SUPABASE_URL=${SUPABASE_URL}" >> local.properties
           echo "SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}" >> local.properties
 
+      - name: Download MobileFaceNet TFLite Model (Offline AI)
+        run: |
+          mkdir -p app/src/main/assets
+          MODEL_PATH="app/src/main/assets/mobilefacenet.tflite"
+          if [ ! -f "$MODEL_PATH" ]; then
+            echo "Downloading MobileFaceNet offline model..."
+            curl -fSL "https://raw.githubusercontent.com/MCarlomagno/FaceRecognitionAuth/master/assets/mobilefacenet.tflite" -o "$MODEL_PATH"
+          fi
+          ls -lh "$MODEL_PATH"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      - name: Auto-Create & Keep Fixed Release Keystore (Private Repo)
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > app/hader-release.jks
-            KS_PASS="$KEYSTORE_PASSWORD"
-            KS_ALIAS="$KEY_ALIAS"
-            KS_KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-          else
-            KS_PASS="HaderFixedKey2026!"
-            KS_ALIAS="hader"
-            KS_KEY_PASS="HaderFixedKey2026!"
-            if [ ! -f "app/hader-release.jks" ]; then
-              keytool -genkey -v -keystore app/hader-release.jks \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -alias "$KS_ALIAS" \
-                -storepass "$KS_PASS" -keypass "$KS_KEY_PASS" \
-                -dname "CN=Hader, OU=App, O=Hader, C=PS"
-              echo "Created permanent app/hader-release.jks"
-            fi
-          fi
-          echo "KEYSTORE_FILE=hader-release.jks" >> local.properties
-          echo "KEYSTORE_PASSWORD=${KS_PASS}" >> local.properties
-          echo "KEY_ALIAS=${KS_ALIAS}" >> local.properties
-          echo "KEY_PASSWORD=${KS_KEY_PASS}" >> local.properties
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -121,6 +101,24 @@ jobs:
 
       - name: Run Unit Tests
         run: gradle testDebugUnitTest --no-daemon
+
+      - name: Decode Fixed Release Keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/hader-release.jks
+            echo "KEYSTORE_FILE=hader-release.jks" >> local.properties
+            echo "KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}" >> local.properties
+            echo "KEY_ALIAS=${KEY_ALIAS}" >> local.properties
+            echo "KEY_PASSWORD=${KEY_PASSWORD}" >> local.properties
+            echo "Fixed release keystore loaded."
+          else
+            echo "No KEYSTORE_BASE64 secret found — falling back to debug signing."
+          fi
 
       - name: Build Debug APK, Release APK, and Release AAB
         run: |

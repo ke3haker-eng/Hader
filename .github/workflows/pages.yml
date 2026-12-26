@@ -3,6 +3,10 @@ name: Deploy Hader PWA to GitHub Pages
 on:
   push:
     branches: [ main ]
+  workflow_run:
+    workflows: [ "Build & Auto-Release Hader Android" ]
+    types: [ completed ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -24,37 +29,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Ensure PWA folder exists (extract from ZIP if needed)
-        run: |
-          if [ ! -d "pwa" ]; then
-            ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
-            if [ -n "$ZIP_FILE" ]; then
-              echo "Extracting pwa/ from $ZIP_FILE..."
-              unzip -q -o "$ZIP_FILE" "pwa/*" -d . || {
-                unzip -q -o "$ZIP_FILE" -d _tmp_pwa
-                SUBDIR=$(find _tmp_pwa -type d -name "pwa" | head -n 1)
-                if [ -n "$SUBDIR" ]; then cp -rf "$SUBDIR" ./pwa; fi
-                rm -rf _tmp_pwa
-              }
-            fi
-          fi
-          if [ ! -d "pwa" ]; then
-            echo "ERROR: pwa folder not found! Upload Hader-v1.6.0.zip first."
-            exit 1
-          fi
-          ls -la pwa
-
       - name: Inject Supabase Config into PWA
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          cat <<EOF > pwa/config.js
+          if [ -d "pwa" ]; then
+            cat <<EOF > pwa/config.js
           window.HADER_CONFIG = {
             SUPABASE_URL: "${SUPABASE_URL}",
             SUPABASE_ANON_KEY: "${SUPABASE_ANON_KEY}"
           };
           EOF
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

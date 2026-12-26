@@ -85,6 +85,10 @@ android {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
 
+    androidResources {
+        noCompress += "tflite"
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -133,6 +137,9 @@ dependencies {
     // ML Kit (QR Barcode & Optional Face Detection — offline on-device)
     implementation("com.google.mlkit:barcode-scanning:17.2.0")
     implementation("com.google.mlkit:face-detection:16.1.6")
+
+    // TensorFlow Lite (Offline MobileFaceNet neural face embeddings)
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     // ZXing Core (QR Bitmap Generation)
     implementation("com.google.zxing:core:3.5.3")

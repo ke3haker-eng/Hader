@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -705,12 +706,12 @@ private fun PeopleTab(
             "PLACEHOLDER" -> p.isPlaceholder
             else -> true
         }
-        val q = searchQuery.trim().lowercase()
+        val q = TimeAndGamification.normalizeArabicSearch(searchQuery)
         val matchesSearch = q.isBlank() ||
-            p.fullName.lowercase().contains(q) ||
-            p.qrCode.lowercase().contains(q) ||
-            (p.phone ?: "").contains(q) ||
-            (p.nationalId ?: "").contains(q)
+            TimeAndGamification.normalizeArabicSearch(p.fullName).contains(q) ||
+            p.qrCode.lowercase().contains(searchQuery.trim().lowercase()) ||
+            (p.phone ?: "").contains(searchQuery.trim()) ||
+            (p.nationalId ?: "").contains(searchQuery.trim())
         matchesTab && matchesSearch
     }
 
@@ -810,7 +811,24 @@ private fun PeopleTab(
                             }
                             Text("(${selectedIds.size})", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB91C1C), fontWeight = FontWeight.Bold)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = {
+                                    val targets = people.filter { selectedIds.contains(it.id) }
+                                    if (targets.isNotEmpty()) {
+                                        val file = ExportManager.exportAllQrSheetPdf(peopleCtx, campaign, targets)
+                                        ExportManager.shareFile(peopleCtx, file, "application/pdf", "بطاقات الطلاب المحددين (${targets.size})")
+                                    }
+                                },
+                                enabled = selectedIds.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.QrCode2, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("PDF للمحددين", maxLines = 1)
+                            }
                             Button(
                                 onClick = {
                                     val targets = people.filter { selectedIds.contains(it.id) }
@@ -818,11 +836,12 @@ private fun PeopleTab(
                                 },
                                 enabled = selectedIds.isNotEmpty(),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Icon(Icons.Default.Delete, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("حذف")
+                                Text("حذف", maxLines = 1)
                             }
                             IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) {
                                 Icon(Icons.Default.Close, contentDescription = "إغلاق التحديد")
@@ -1606,10 +1625,31 @@ private fun SettingsTab(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.SupervisorAccount, null, tint = EmeraldPrimary)
-                            Spacer(Modifier.width(8.dp))
-                            Text("إدارة المشرفين وصلاحياتهم", fontWeight = FontWeight.Bold, color = EmeraldDark)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.SupervisorAccount, null, tint = EmeraldPrimary)
+                                Spacer(Modifier.width(8.dp))
+                                Text("إدارة المشرفين وصلاحياتهم", fontWeight = FontWeight.Bold, color = EmeraldDark)
+                            }
+                            val activeSups = users.filter { it.role == "SUPERVISOR" && it.isActive }
+                            if (activeSups.isNotEmpty()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val file = ExportManager.exportSupervisorCardsPdf(context, campaign, activeSups)
+                                        ExportManager.shareFile(context, file, "application/pdf", "بطاقات المشرفين (${activeSups.size})")
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.QrCode2, null, modifier = Modifier.size(16.dp), tint = EmeraldDark)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("بطاقات المشرفين PDF", color = EmeraldDark, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                }
+                            }
                         }
                         OutlinedTextField(value = newSupName, onValueChange = { newSupName = it }, label = { Text("اسم المشرف الجديد") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

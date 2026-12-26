@@ -101,6 +101,7 @@ fun QrAndFaceScannerScreen(
         mutableStateOf(enrollOnlyMode || loginFaceOnly)
     }
     var lastTriggerTime by remember { mutableStateOf(0L) }
+    val isNeuralAi = remember { FaceRecognitionHelper.initModel(context) }
     var liveHint by remember { mutableStateOf("وجّه الكاميرا نحو الرمز أو الوجه") }
     val capturedSamples = remember { mutableStateListOf<String>() }
     var enrollReadyStartMs by remember { mutableStateOf(0L) }
@@ -114,6 +115,7 @@ fun QrAndFaceScannerScreen(
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
             .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
             .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
             .setMinFaceSize(0.2f)
             .build()
         FaceDetection.getClient(opts)
@@ -207,10 +209,27 @@ fun QrAndFaceScannerScreen(
                                 val quality = FaceRecognitionHelper.evaluateAndExtract(
                                     face,
                                     inputImage.width,
-                                    inputImage.height
+                                    inputImage.height,
+                                    requireContourSignature = !isNeuralAi
                                 )
+                                val resolvedSig: String? = if (!quality.isReady) {
+                                    null
+                                } else if (isNeuralAi) {
+                                    val rawBmp = try { imageProxy.toBitmap() } catch (_: Throwable) { null }
+                                    if (rawBmp != null) {
+                                        val upright = FaceRecognitionHelper.rotateBitmap(rawBmp, imageProxy.imageInfo.rotationDegrees)
+                                        val emb = FaceRecognitionHelper.extractNeuralEmbedding(upright, face.boundingBox)
+                                        if (upright !== rawBmp) upright.recycle()
+                                        rawBmp.recycle()
+                                        emb
+                                    } else {
+                                        null
+                                    }
+                                } else {
+                                    quality.signature
+                                }
                                 liveHint = quality.hintArabic
-                                if (quality.isReady && quality.signature != null) {
+                                if (quality.isReady && resolvedSig != null) {
                                     if (enrollOnlyMode) {
                                         val tNow = System.currentTimeMillis()
                                         if (enrollReadyStartMs == 0L) {
@@ -223,7 +242,7 @@ fun QrAndFaceScannerScreen(
                                             liveHint = "ثبّت وجهك داخل الإطار... الالتقاط خلال $remainingSec ثانية"
                                             capturedSamples.clear()
                                         } else {
-                                            capturedSamples.add(quality.signature)
+                                            capturedSamples.add(resolvedSig)
                                             val needed = 3
                                             liveHint = "جارٍ التقاط البصمة (${capturedSamples.size}/$needed)..."
                                             if (capturedSamples.size >= needed) {
@@ -238,7 +257,7 @@ fun QrAndFaceScannerScreen(
                                             }
                                         }
                                     } else {
-                                        capturedSamples.add(quality.signature)
+                                        capturedSamples.add(resolvedSig)
                                         val needed = 2
                                         liveHint = "جارٍ التحقق من الوجه (${capturedSamples.size}/$needed)..."
                                         if (capturedSamples.size >= needed) {
@@ -296,6 +315,14 @@ fun QrAndFaceScannerScreen(
                         color = EmeraldDark
                     )
                     Text(liveHint, style = MaterialTheme.typography.bodySmall, color = EmeraldPrimary)
+                    if (scanMode == "FACE" || scanMode == "BOTH") {
+                        Text(
+                            text = if (isNeuralAi) "الذكاء الاصطناعي المحلي: MobileFaceNet مفعّل" else "الوضع الاحتياطي: ML Kit محلي",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isNeuralAi) Color(0xFF047857) else Color(0xFFB45309)
+                        )
+                    }
                 }
                 if (onCancelEnroll != null) {
                     Button(

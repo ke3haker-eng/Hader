@@ -112,6 +112,52 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
     private val isAutoSyncing = java.util.concurrent.atomic.AtomicBoolean(false)
 
     init {
+        // استعادة الجلسة المحفوظة تلقائياً حتى يسجّل المستخدم الخروج بنفسه
+        viewModelScope.launch {
+            val (savedRole, savedUserId, savedMemberId) = SyncWorker.getSavedSession(getApplication())
+            if (!savedRole.isNullOrBlank()) {
+                when (savedRole) {
+                    "OWNER" -> {
+                        val owner = userDao.getAllUsers().firstOrNull { it.id == savedUserId || it.role == "OWNER" }
+                        if (owner != null) {
+                            _currentUser.value = owner
+                            _isUnlocked.value = true
+                        }
+                    }
+                    "SUPERVISOR" -> {
+                        val sup = userDao.getAllUsers().firstOrNull { it.id == savedUserId && it.isActive }
+                        if (sup != null) {
+                            _currentUser.value = sup
+                            _isUnlocked.value = true
+                        } else {
+                            SyncWorker.clearLoginSession(getApplication())
+                        }
+                    }
+                    "MEMBER" -> {
+                        val mem = savedMemberId?.let { personDao.findById(it) }
+                        if (mem != null) {
+                            _currentUser.value = UserEntity(
+                                id = mem.id,
+                                campaignId = mem.campaignId,
+                                fullName = mem.fullName,
+                                role = "MEMBER",
+                                accessCode = mem.qrCode,
+                                email = mem.email,
+                                canScanQr = false,
+                                canAddPeople = false,
+                                canExport = false,
+                                canDeleteAttendance = false,
+                                canEditSettings = false
+                            )
+                            _loggedInMember.value = mem
+                            _isUnlocked.value = true
+                        } else {
+                            SyncWorker.clearLoginSession(getApplication())
+                        }
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             delay(2_000L)
             while (isActive) {
@@ -148,7 +194,8 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
 
     fun unlockApp() {
         _isUnlocked.value = true
-        SyncWorker.setSessionActive(getApplication(), true)
+        val u = _currentUser.value
+        SyncWorker.saveLoginSession(getApplication(), u.role, u.id, _loggedInMember.value?.id)
         SyncWorker.enqueueNow(getApplication())
         runSilentAutoSync()
     }
@@ -166,7 +213,8 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
 
     fun lockApp() {
         _isUnlocked.value = false
-        SyncWorker.setSessionActive(getApplication(), false)
+        _loggedInMember.value = null
+        SyncWorker.clearLoginSession(getApplication())
     }
     fun clearScanFeedback() { _scanFeedback.value = null }
     fun clearPendingUnknownQr() { _pendingUnknownQr.value = null }
@@ -285,17 +333,24 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
             }
             var best: PersonEntity? = null
             var bestScore = 0f
+            var secondBestScore = 0f
             for (person in candidates) {
                 val score = FaceRecognitionHelper.matchScore(signature, person.faceSignature ?: "")
                 if (score > bestScore) {
+                    secondBestScore = bestScore
                     bestScore = score
                     best = person
+                } else if (score > secondBestScore) {
+                    secondBestScore = score
                 }
             }
-            if (best != null && bestScore >= 0.78f) {
+            val decision = FaceRecognitionHelper.evaluateDecision(bestScore, secondBestScore, candidates.size, isNeuralModel = FaceRecognitionHelper.isNeuralSignature(signature))
+            if (best != null && decision.matched) {
                 recordAttendance(best, method = "FACE")
+            } else if (best != null && bestScore >= 0.78f) {
+                _scanFeedback.value = ScanResultUi.Error("الوجه قريب من أكثر من طالب (ثقة غير حاسمة). يرجى مسح بطاقة QR لتفادي الخطأ.")
             } else {
-                _scanFeedback.value = ScanResultUi.Error("لم يتم التعرّف على الوجه بثقة كافية. جرّب مسح QR.")
+                _scanFeedback.value = ScanResultUi.Error("لم يتم التعرّف على الوجه بدقة كافية. جرّب إضاءة أوضح أو امسح QR.")
             }
         }
     }
@@ -409,7 +464,8 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val camp = campaignDao.getCampaign() ?: CampaignEntity()
             val actor = _currentUser.value
-            val finalQr = qrCode.ifBlank { QrGenerator.generateUniqueCode() }
+            val allCodes = personDao.getAllPeople().map { it.qrCode }.toSet()
+            val finalQr = qrCode.ifBlank { QrGenerator.generateUniqueNotIn(allCodes) }
             val person = PersonEntity(
                 id = existingPlaceholderId ?: finalQr,
                 campaignId = camp.id,
@@ -747,7 +803,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     SyncWorker.setVerifiedOwnerEmail(getApplication(), clean)
-                    SyncWorker.setSessionActive(getApplication(), true)
+                    SyncWorker.saveLoginSession(getApplication(), _currentUser.value.role, _currentUser.value.id, null)
                     _showGmailLinkScreen.value = false
                     _isUnlocked.value = true
                     _toastMessage.value = "تم التحقق من المالك واستعادة بيانات الحملة ✅"
@@ -777,7 +833,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
             SyncWorker.saveLastSyncStatus(getApplication(), summary)
             _syncStatusMessage.value = summary
             SyncWorker.setVerifiedOwnerEmail(getApplication(), clean)
-            SyncWorker.setSessionActive(getApplication(), true)
+            SyncWorker.saveLoginSession(getApplication(), _currentUser.value.role, _currentUser.value.id, null)
             _showGmailLinkScreen.value = false
             _isUnlocked.value = true
             _toastMessage.value = if (report.ok) "تم التحقق من المالك ومزامنة كل البيانات ✅" else summary
@@ -839,7 +895,7 @@ class HaderViewModel(application: Application) : AndroidViewModel(application) {
                 _loggedInMember.value = null
                 _loginError.value = null
                 _pendingLoginScanRole.value = null
-                SyncWorker.setSessionActive(getApplication(), true)
+                SyncWorker.saveLoginSession(getApplication(), _currentUser.value.role, _currentUser.value.id, _loggedInMember.value?.id)
                 _isUnlocked.value = true
                 _toastMessage.value = "مرحباً ${match.fullName} (مشرف)"
             } else {

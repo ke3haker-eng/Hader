@@ -64,7 +64,7 @@ create table if not exists public.attendance_records (
     check_out_time timestamptz,
     status text not null check (status in ('ON_TIME', 'LATE')),
     late_minutes integer not null default 0,
-    method text not null check (method in ('QR', 'FACE', 'MANUAL')),
+    method text not null check (method in ('QR', 'FACE', 'MANUAL', 'MANUAL_PAST')),
     recorded_by_user_id text not null,
     recorded_by_name text not null,
     created_at timestamptz not null default now(),
@@ -154,3 +154,12 @@ grant select, insert, update, delete on table public.people to anon, authenticat
 grant select, insert, update, delete on table public.attendance_records to anon, authenticated;
 grant select, insert, update, delete on table public.audit_logs to anon, authenticated;
 grant select on public.daily_attendance_summary to anon, authenticated;
+
+
+-- ضمان تفرد رمز QR وعدم تداخله بين الأسماء
+alter table public.people drop constraint if exists unique_person_qr_code;
+alter table public.people add constraint unique_person_qr_code unique (qr_code);
+
+-- تحديث قيد method لدعم تسجيل الأيام السابقة
+alter table public.attendance_records drop constraint if exists attendance_records_method_check;
+alter table public.attendance_records add constraint attendance_records_method_check check (method in ('QR', 'FACE', 'MANUAL', 'MANUAL_PAST'));

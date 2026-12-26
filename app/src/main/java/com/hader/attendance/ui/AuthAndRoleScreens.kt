@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -263,7 +264,8 @@ fun UnifiedLoginScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 18.dp, end = 16.dp, start = 16.dp),
+                .statusBarsPadding()
+                .padding(top = 14.dp, end = 16.dp, start = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -377,15 +379,17 @@ fun UnifiedLoginScreen(
                     when (selectedMode) {
                         "OWNER" -> {
                             Text("دخول المالك وإدارة الحملة", fontWeight = FontWeight.Bold, color = EmeraldDark, fontSize = 17.sp)
-                            Button(
-                                onClick = onOwnerBiometricLogin,
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(Icons.Default.Fingerprint, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("الدخول ببصمة الجوال", fontWeight = FontWeight.Bold)
+                            if (!campaign.ownerEmail.isNullOrBlank()) {
+                                Button(
+                                    onClick = onOwnerBiometricLogin,
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Default.Fingerprint, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("الدخول ببصمة الجوال", fontWeight = FontWeight.Bold)
+                                }
                             }
                             OutlinedButton(
                                 onClick = onOpenGmailLink,

@@ -13,6 +13,15 @@ object QrGenerator {
         return "$prefix-$token"
     }
 
+    fun generateUniqueNotIn(existingCodes: Set<String>, prefix: String = "HDR"): String {
+        val existingUpper = existingCodes.map { it.trim().uppercase() }.toSet()
+        repeat(50) {
+            val candidate = generateUniqueCode(prefix)
+            if (candidate.uppercase() !in existingUpper) return candidate
+        }
+        return "$prefix-${UUID.randomUUID().toString().replace("-", "").take(10).uppercase()}"
+    }
+
     fun createQrBitmap(content: String, sizePx: Int = 512): Bitmap {
         val hints = mapOf(
             EncodeHintType.CHARACTER_SET to "UTF-8",

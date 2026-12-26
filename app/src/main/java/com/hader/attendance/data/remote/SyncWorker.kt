@@ -66,6 +66,38 @@ class SyncWorker(
         private const val KEY_LAST_STATUS = "last_sync_status"
         private const val KEY_SESSION_ACTIVE = "is_session_active"
         private const val KEY_VERIFIED_OWNER_EMAIL = "verified_owner_email"
+        private const val KEY_SESSION_ROLE = "saved_session_role"
+        private const val KEY_SESSION_USER_ID = "saved_session_user_id"
+        private const val KEY_SESSION_MEMBER_ID = "saved_session_member_id"
+
+        fun saveLoginSession(context: Context, role: String, userId: String, memberId: String? = null) {
+            val e = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_SESSION_ACTIVE, true)
+                .putString(KEY_SESSION_ROLE, role)
+                .putString(KEY_SESSION_USER_ID, userId)
+            if (memberId.isNullOrBlank()) e.remove(KEY_SESSION_MEMBER_ID)
+            else e.putString(KEY_SESSION_MEMBER_ID, memberId)
+            e.apply()
+        }
+
+        fun getSavedSession(context: Context): Triple<String?, String?, String?> {
+            val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!p.getBoolean(KEY_SESSION_ACTIVE, false)) return Triple(null, null, null)
+            return Triple(
+                p.getString(KEY_SESSION_ROLE, null),
+                p.getString(KEY_SESSION_USER_ID, null),
+                p.getString(KEY_SESSION_MEMBER_ID, null)
+            )
+        }
+
+        fun clearLoginSession(context: Context) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_SESSION_ACTIVE, false)
+                .remove(KEY_SESSION_ROLE)
+                .remove(KEY_SESSION_USER_ID)
+                .remove(KEY_SESSION_MEMBER_ID)
+                .apply()
+        }
 
         fun setSessionActive(context: Context, active: Boolean) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -103,4 +103,15 @@ object TimeAndGamification {
         xp < 500 -> ((xp - 250) / 250f) to "الهدف القادم: الشارة الذهبية (500 XP)"
         else -> 1f to "أنت في القمة الذهبية! 🏆"
     }
+
+    fun normalizeArabicSearch(input: String): String {
+        var s = input.trim().lowercase()
+        s = s.replace(Regex("[\\u064B-\\u065F\\u0670\\u0640]"), "") // إزالة التشكيل والتطويل
+        s = s.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+        s = s.replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
+        s = s.replace(Regex("\\s+"), " ")
+        s = s.replace(Regex("\\bعبد\\s+"), "عبد")
+        s = s.replace(Regex("\\bابو\\s+"), "ابو")
+        return s.trim()
+    }
 }

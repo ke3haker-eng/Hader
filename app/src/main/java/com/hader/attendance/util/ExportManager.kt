@@ -437,4 +437,29 @@ object ExportManager {
         return file
     }
 
+
+    fun exportSupervisorCardsPdf(
+        context: Context,
+        campaign: CampaignEntity,
+        supervisors: List<com.hader.attendance.data.local.entity.UserEntity>
+    ): File {
+        val asPeople = supervisors.map { u ->
+            PersonEntity(
+                id = u.accessCode.ifBlank { u.id },
+                campaignId = campaign.id,
+                qrCode = u.accessCode.ifBlank { u.id },
+                firstName = u.fullName,
+                fatherName = "مشرف",
+                familyName = "",
+                phone = u.phone,
+                email = u.email,
+                isPlaceholder = false
+            )
+        }
+        return exportAllQrSheetPdf(context, campaign, asPeople).let { tmp ->
+            val out = File(exportDir(context), "hader_supervisor_cards_${TimeAndGamification.todayDateString()}.pdf")
+            tmp.copyTo(out, overwrite = true)
+            out
+        }
+    }
 }

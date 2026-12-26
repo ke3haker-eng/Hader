@@ -177,6 +177,39 @@
     }
   }
 
+  function normalizeArabic(s) {
+    return String(s || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .replace(/\bعبد\s+/g, 'عبد')
+      .replace(/\bابو\s+/g, 'ابو');
+  }
+
+  function printCardsHtml(title, items) {
+    const w = window.open('', '_blank');
+    if (!w) { toast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    const cards = items.map((it) => `
+      <div style="border:1.5px solid #0f766e;border-radius:12px;padding:14px;text-align:center;page-break-inside:avoid;background:#fff;">
+        <div style="font-size:11px;color:#0f766e;font-weight:700;margin-bottom:4px;">${esc(state.campaign.name || 'رجال الفجر')}</div>
+        <div style="font-size:16px;font-weight:800;color:#064e3b;margin-bottom:6px;">${esc(it.name)}</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${esc(it.role || 'طالب')}</div>
+        <div style="display:inline-block;padding:6px 12px;background:#f0fdfa;border:1px solid #0f766e;border-radius:8px;font-family:monospace;font-weight:700;font-size:14px;color:#064e3b;">${esc(it.code)}</div>
+      </div>
+    `).join('');
+    w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(title)}</title>
+      <style>body{font-family:system-ui,sans-serif;padding:16px;background:#f8fafc;} .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;} @media print{body{background:#fff;padding:0;}}</style>
+      </head><body><h2 style="text-align:center;color:#064e3b;">${esc(title)}</h2><div class="grid">${cards}</div>
+      <script>window.onload=()=>window.print();</script></body></html>`);
+    w.document.close();
+  }
+
   function fullNameOf(p) {
     const n = [p.first_name, p.father_name, p.family_name].filter(Boolean).join(' ').trim();
     return n || `بطاقة جاهزة (${p.qr_code})`;
@@ -1046,10 +1079,10 @@
   function renderPeople(el, perms) {
     const today = todayStr();
     const presentIds = new Set(state.attendance.filter((a) => a.attendance_date === today).map((a) => a.person_id));
-    const q = state.search.trim().toLowerCase();
+    const q = normalizeArabic(state.search);
     const filtered = state.people.filter((p) => {
       const okTab = state.filter === 'ALL' ? true : state.filter === 'PLACEHOLDER' ? p.is_placeholder : !p.is_placeholder;
-      const okQ = !q || fullNameOf(p).toLowerCase().includes(q) || p.qr_code.toLowerCase().includes(q) || (p.phone || '').includes(q);
+      const okQ = !q || normalizeArabic(fullNameOf(p)).includes(q) || p.qr_code.toLowerCase().includes(q) || (p.phone || '').includes(q);
       return okTab && okQ;
     });
 
@@ -1158,7 +1191,7 @@
               <button class="btn btn-outline btn-sm" id="toggleSelectModeBtn">تحديد / حذف</button>
             ` : `
               <button class="chip" id="selectAllFilteredBtn">${allFilteredSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'}</button>
-              <button class="btn btn-sm" id="deleteSelectedBtn" style="background:#dc2626;color:#fff;" ${selectedPersonIds.size === 0 ? 'disabled' : ''}>حذف المحدد (${selectedPersonIds.size})</button>
+              <button class="btn btn-outline btn-sm" id="printSelectedBtn" style="width:auto;" ${selectedPersonIds.size === 0 ? 'disabled' : ''}>طباعة المحددين</button><button class="btn btn-sm" id="deleteSelectedBtn" style="background:#dc2626;color:#fff;" ${selectedPersonIds.size === 0 ? 'disabled' : ''}>حذف المحدد (${selectedPersonIds.size})</button>
               <button class="chip" id="cancelSelectModeBtn">إغلاق</button>
             `}
           </div>
@@ -1223,6 +1256,11 @@
       if (allFilteredSelected) filtered.forEach((p) => selectedPersonIds.delete(p.id));
       else filtered.forEach((p) => selectedPersonIds.add(p.id));
       render();
+    });
+    el.querySelector('#printSelectedBtn')?.addEventListener('click', () => {
+      const chosen = state.people.filter((p) => selectedPersonIds.has(p.id)).map((p) => ({ name: fullNameOf(p), code: p.qr_code, role: state.campaign.member_label || 'طالب' }));
+      if (!chosen.length) { toast('حدد طالباً واحداً على الأقل'); return; }
+      printCardsHtml('بطاقات الطلاب المحددين', chosen);
     });
     el.querySelector('#deleteSelectedBtn')?.addEventListener('click', () => {
       const targets = state.people.filter((p) => selectedPersonIds.has(p.id));
@@ -1310,7 +1348,10 @@
 
       ${state.session.role === 'OWNER' && state.users.filter((x) => x.role === 'SUPERVISOR').length > 0 ? `
         <div class="card">
-          <h3 class="card-title">المشرفون وأكواد الدخول</h3>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <h3 class="card-title" style="margin:0;">المشرفون وأكواد الدخول</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="printSupervisorsBtn" style="width:auto;">طباعة بطاقات المشرفين</button>
+          </div>
           ${state.users.filter((x) => x.role === 'SUPERVISOR').map((s) => `
             <div class="perm-row">
               <div>
@@ -1350,6 +1391,17 @@
     `;
 
     el.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy)));
+    el.querySelector('#printSupervisorsBtn')?.addEventListener('click', () => {
+      const sups = state.users
+        .filter((x) => x.role === 'SUPERVISOR' && x.is_active !== false)
+        .map((s) => ({
+          full_name: s.full_name || 'مشرف',
+          qr_code: s.access_code || s.id,
+          is_placeholder: false
+        }));
+      if (sups.length === 0) { toast('لا يوجد مشرفون نشطون للطباعة'); return; }
+      printCardsHtml('بطاقات المشرفين', sups);
+    });
     el.querySelector('#toggleSupabaseSettingsBtn')?.addEventListener('click', () => {
       const panel = el.querySelector('#supabaseSettingsPanel');
       if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';

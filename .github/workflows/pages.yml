@@ -43,6 +43,17 @@ jobs:
           EOF
           fi
 
+      - name: Bundle html5-qrcode Locally for Offline PWA
+        run: |
+          if [ -d "pwa" ]; then
+            if [ ! -s "pwa/html5-qrcode.min.js" ]; then
+              curl -fsSL --retry 3 "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" -o pwa/html5-qrcode.min.js \
+                || curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" -o pwa/html5-qrcode.min.js
+            fi
+            test -s pwa/html5-qrcode.min.js
+            ls -lh pwa/html5-qrcode.min.js
+          fi
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
